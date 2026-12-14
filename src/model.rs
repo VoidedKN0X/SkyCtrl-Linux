@@ -284,15 +284,113 @@ pub struct Forecast {
     pub alerts_failed: bool,
 }
 
+/// Times a forecast can hold (1970 to 2100): anything else is broken data.
+fn sane_time(t: i64) -> bool {
+    (0..4_102_444_800).contains(&t)
+}
+
+fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
+    if v.is_finite() { v.clamp(lo, hi) } else { 0.0 }
+}
+
+fn clamp_opt(v: Option<f64>, lo: f64, hi: f64) -> Option<f64> {
+    v.filter(|x| x.is_finite()).map(|x| x.clamp(lo, hi))
+}
+
 impl Forecast {
+    /// Drops entries with impossible times and keeps numbers in a range the screens can show, so a
+    /// broken answer from a weather service can't produce absurd text or overflowing sums.
+    pub fn sanitize(&mut self) {
+        self.utc_offset = self.utc_offset.clamp(-14 * 3600, 14 * 3600);
+        if !sane_time(self.current.time) {
+            self.current.time = 0;
+        }
+        let c = &mut self.current;
+        c.temp = clamp(c.temp, -100.0, 70.0);
+        c.feels = clamp(c.feels, -100.0, 70.0);
+        c.wind = clamp(c.wind, 0.0, 500.0);
+        c.precip = clamp(c.precip, 0.0, 1000.0);
+        c.gust = clamp_opt(c.gust, 0.0, 500.0);
+        c.humidity = clamp_opt(c.humidity, 0.0, 100.0);
+        c.cloud = clamp_opt(c.cloud, 0.0, 100.0);
+        c.uv = clamp_opt(c.uv, 0.0, 20.0);
+        c.pressure = clamp_opt(c.pressure, 800.0, 1100.0);
+        c.visibility = clamp_opt(c.visibility, 0.0, 1_000_000.0);
+        c.dew_point = clamp_opt(c.dew_point, -100.0, 70.0);
+        c.wind_dir = clamp_opt(c.wind_dir, 0.0, 360.0);
+        self.minutely.retain(|m| sane_time(m.time));
+        for m in &mut self.minutely {
+            m.precip = clamp(m.precip, 0.0, 1000.0);
+        }
+        self.hourly.retain(|h| sane_time(h.time));
+        for h in &mut self.hourly {
+            h.temp = clamp(h.temp, -100.0, 70.0);
+            h.feels = clamp_opt(h.feels, -100.0, 70.0);
+            h.precip = clamp(h.precip, 0.0, 1000.0);
+            h.precip_prob = clamp_opt(h.precip_prob, 0.0, 100.0);
+            h.wind = clamp(h.wind, 0.0, 500.0);
+            h.gust = clamp_opt(h.gust, 0.0, 500.0);
+            h.wind_dir = clamp_opt(h.wind_dir, 0.0, 360.0);
+            h.humidity = clamp_opt(h.humidity, 0.0, 100.0);
+            h.dew_point = clamp_opt(h.dew_point, -100.0, 70.0);
+            h.pressure = clamp_opt(h.pressure, 800.0, 1100.0);
+            h.cloud = clamp_opt(h.cloud, 0.0, 100.0);
+            h.visibility = clamp_opt(h.visibility, 0.0, 1_000_000.0);
+            h.uv = clamp_opt(h.uv, 0.0, 20.0);
+        }
+        self.daily.retain(|d| sane_time(d.time));
+        for d in &mut self.daily {
+            d.max = clamp(d.max, -100.0, 70.0);
+            d.min = clamp(d.min, -100.0, 70.0);
+            d.precip = clamp(d.precip, 0.0, 5000.0);
+            d.precip_prob = clamp_opt(d.precip_prob, 0.0, 100.0);
+            d.precip_hours = clamp_opt(d.precip_hours, 0.0, 24.0);
+            d.wind = clamp(d.wind, 0.0, 500.0);
+            d.gust = clamp_opt(d.gust, 0.0, 500.0);
+            d.wind_dir = clamp_opt(d.wind_dir, 0.0, 360.0);
+            d.uv = clamp_opt(d.uv, 0.0, 20.0);
+        }
+        // At most 16 days of hours and days, in order.
+        self.hourly.sort_by_key(|h| h.time);
+        self.hourly.truncate(24 * 17);
+        self.daily.sort_by_key(|d| d.time);
+        self.daily.truncate(17);
+        self.minutely.truncate(96);
+        for a in &mut self.alerts {
+            if !sane_time(a.onset) {
+                a.onset = 0;
+            }
+            if !sane_time(a.expires) {
+                a.expires = 0;
+            }
+        }
+        self.alerts.truncate(50);
+        if let Some(a) = &mut self.air {
+            for v in [&mut a.eu_aqi, &mut a.us_aqi] {
+                *v = clamp_opt(*v, 0.0, 999.0);
+            }
+            for v in [&mut a.pm10, &mut a.pm2_5, &mut a.no2, &mut a.o3, &mut a.so2, &mut a.co] {
+                *v = clamp_opt(*v, 0.0, 99_999.0);
+            }
+            for p in &mut a.pollen {
+                p.1 = clamp(p.1, 0.0, 99_999.0);
+            }
+            a.daily.retain(|d| sane_time(d.0));
+            a.hourly.retain(|d| sane_time(d.0));
+            for d in a.daily.iter_mut().chain(a.hourly.iter_mut()) {
+                d.1 = clamp(d.1, 0.0, 999.0);
+            }
+        }
+    }
+
     /// The hours from the current one on.
     pub fn hours_from(&self, now: i64) -> &[Hour] {
-        let i = self.hourly.iter().position(|h| h.time + 3600 > now).unwrap_or(self.hourly.len());
+        let i = self.hourly.iter().position(|h| h.time.saturating_add(3600) > now).unwrap_or(self.hourly.len());
         &self.hourly[i..]
     }
     /// Today (the day that contains `now`) and the days after it.
     pub fn days_from(&self, now: i64) -> &[Day] {
-        let i = self.daily.iter().position(|d| d.time + 86400 > now).unwrap_or(self.daily.len());
+        let i = self.daily.iter().position(|d| d.time.saturating_add(86400) > now).unwrap_or(self.daily.len());
         &self.daily[i..]
     }
     pub fn today(&self, now: i64) -> Option<&Day> {
@@ -394,5 +492,30 @@ mod day_tests {
         assert_eq!(days[1].precip, 2.0);
         // One rainy hour doesn't make a rainy day.
         assert_eq!(days[1].cond, Cond::Cloudy);
+    }
+}
+
+#[cfg(test)]
+mod sanitize_tests {
+    use super::*;
+
+    #[test]
+    fn broken_values_are_dropped_or_clamped() {
+        let mut f = Forecast { utc_offset: i64::MAX, ..Default::default() };
+        f.hourly.push(Hour { time: i64::MAX, ..Default::default() });
+        f.hourly.push(Hour { time: 1_800_000_000, temp: 1e300, humidity: Some(-5.0), ..Default::default() });
+        f.daily.push(Day { time: -1, ..Default::default() });
+        f.air = Some(Air { eu_aqi: Some(1e300), daily: vec![(i64::MIN, 5.0)], ..Default::default() });
+        f.sanitize();
+        assert_eq!(f.utc_offset, 14 * 3600);
+        assert_eq!(f.hourly.len(), 1);
+        assert_eq!(f.hourly[0].temp, 70.0);
+        assert_eq!(f.hourly[0].humidity, Some(0.0));
+        assert!(f.daily.is_empty());
+        let a = f.air.unwrap();
+        assert_eq!(a.eu_aqi, Some(999.0));
+        assert!(a.daily.is_empty());
+        // Hours near the end of time don't overflow.
+        assert!(Forecast { hourly: vec![Hour { time: i64::MAX, ..Default::default() }], ..Default::default() }.hours_from(0).len() == 1);
     }
 }

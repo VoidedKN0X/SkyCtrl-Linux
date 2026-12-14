@@ -117,6 +117,14 @@ struct NameValue {
 
 static CACHE: Mutex<Option<HashMap<&'static str, (i64, Arc<Feed>)>>> = Mutex::new(None);
 
+/// Tests: forget the cached feeds.
+#[cfg(all(test, feature = "testhooks"))]
+pub fn clear_cache() {
+    if let Ok(mut c) = CACHE.lock() {
+        *c = None;
+    }
+}
+
 async fn feed(name: &'static str) -> anyhow::Result<Arc<Feed>> {
     let now = crate::time::now();
     if let Some((at, f)) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|m| m.get(name).cloned())) {

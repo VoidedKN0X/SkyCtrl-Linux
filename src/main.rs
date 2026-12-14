@@ -2,6 +2,38 @@
 //! SkyCtrl for Linux phones: the weather for your places, with the next two hours, hourly and 16-day
 //! forecasts, air quality and pollen, sun and moon, and official warnings, on GTK4/libadwaita.
 
+
+/// Test and measuring hooks (environment variables) exist only in builds with the `testhooks`
+/// feature; in a normal build they read as unset and their names aren't in the program.
+#[cfg(feature = "testhooks")]
+macro_rules! hook {
+    ($n:expr) => {
+        std::env::var($n)
+    };
+}
+#[cfg(not(feature = "testhooks"))]
+macro_rules! hook {
+    ($n:expr) => {{
+        let _ = &$n;
+        Err::<String, std::env::VarError>(std::env::VarError::NotPresent)
+    }};
+}
+#[cfg(feature = "testhooks")]
+#[allow(unused_macros)]
+macro_rules! hook_os {
+    ($n:expr) => {
+        std::env::var_os($n)
+    };
+}
+#[cfg(not(feature = "testhooks"))]
+#[allow(unused_macros)]
+macro_rules! hook_os {
+    ($n:expr) => {{
+        let _ = &$n;
+        None::<std::ffi::OsString>
+    }};
+}
+
 mod api;
 mod astro;
 mod data;
@@ -15,6 +47,19 @@ mod time;
 mod ui;
 mod units;
 mod weather;
+#[cfg(all(test, feature = "testhooks"))]
+mod fuzz_tests;
+#[cfg(all(test, feature = "testhooks"))]
+mod fuzzmock;
+
+// blurbar.rs logs with tracing::info!/warn!. This app has no tracing crate: `tracing` is the app
+// itself; warnings go to stderr, info is dropped.
+extern crate self as tracing;
+#[macro_export]
+macro_rules! info { ($($t:tt)*) => { { let _ = format_args!($($t)*); } } }
+#[macro_export]
+macro_rules! warn { ($($t:tt)*) => { eprintln!($($t)*) } }
+
 
 use adw::prelude::*;
 use gtk::gio;
@@ -23,7 +68,7 @@ use gtk::gio;
 /// notifications, autostart entry and keyring items, so it never talks to your running SkyCtrl.
 /// Use it with temporary XDG_CONFIG_HOME / XDG_DATA_HOME / XDG_CACHE_HOME.
 pub fn is_test() -> bool {
-    std::env::var("SKYCTRL_TEST").is_ok_and(|v| v == "1")
+    hook!("SKYCTRL_TEST").is_ok_and(|v| v == "1")
 }
 
 pub fn app_id() -> &'static str {
@@ -57,7 +102,7 @@ fn main() -> gtk::glib::ExitCode {
         notify::start(app);
         // For tests: SKYCTRL_QUIT_AFTER=40 quits after 40 seconds, taking back every notification it sent
         // (so a test leaves nothing behind on the phone).
-        if let Some(secs) = std::env::var("SKYCTRL_QUIT_AFTER").ok().and_then(|s| s.parse::<u32>().ok()) {
+        if let Some(secs) = hook!("SKYCTRL_QUIT_AFTER").ok().and_then(|s| s.parse::<u32>().ok()) {
             let a = app.clone();
             gtk::glib::timeout_add_seconds_local_once(secs, move || {
                 notify::withdraw_all();
@@ -104,7 +149,7 @@ fn activate(app: &adw::Application, show: bool) {
         }
         // For tests on a device: SKYCTRL_CHECK_NOW=1 runs the check (and sends every kind of
         // notification once) 5 seconds after start.
-        if std::env::var("SKYCTRL_CHECK_NOW").is_ok() {
+        if hook!("SKYCTRL_CHECK_NOW").is_ok() {
             gtk::glib::timeout_add_seconds_local_once(5, || notify::check(true));
         }
         return;
@@ -112,7 +157,7 @@ fn activate(app: &adw::Application, show: bool) {
     let win = ui::window::Window::new(app);
     win.start();
     win.present();
-    if std::env::var("SKYCTRL_CHECK_NOW").is_ok() {
+    if hook!("SKYCTRL_CHECK_NOW").is_ok() {
         gtk::glib::timeout_add_seconds_local_once(5, || notify::check(true));
     }
 }

@@ -18,7 +18,7 @@ pub fn open(win: &Window) {
     let now = time::now();
     let fc = weather::forecast(&place.id);
     let mut alerts: Vec<crate::model::Alert> = fc.as_ref().map(|f| f.active_alerts(now).into_iter().cloned().collect()).unwrap_or_default();
-    if std::env::var("SKYCTRL_FAKE_ALERT").is_ok() {
+    if hook!("SKYCTRL_FAKE_ALERT").is_ok() {
         alerts.insert(0, crate::notify::fake_alert());
     }
     if alerts.is_empty() {

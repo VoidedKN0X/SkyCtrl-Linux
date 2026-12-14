@@ -308,7 +308,7 @@ pub fn open_search(win: &Window) {
     entry.connect_activate(move |e| search(e.text().to_string()));
     win.push(&page);
     // For tests: SKYCTRL_SEARCH=Gent fills the search field.
-    if let Ok(q) = std::env::var("SKYCTRL_SEARCH") {
+    if let Ok(q) = hook!("SKYCTRL_SEARCH") {
         entry.set_text(&q);
     }
     entry.grab_focus();

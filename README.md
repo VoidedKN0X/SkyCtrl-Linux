@@ -76,36 +76,6 @@ Then unpack the release tarball and run its installer (no root, installs into `~
     tar -xzf SkyCtrl-Linux-1.0.0-aarch64-alpine.tar.gz
     sh SkyCtrl-Linux-1.0.0-aarch64-alpine/install.sh
 
-## Build
-
-Cross-compiled on a PC for `aarch64-unknown-linux-musl` against an Alpine sysroot (never on the
-phone):
-
-    scripts/make-sysroot.sh                  # once: ~/.cache/chatctrl-linux/sysroot-aarch64
-    scripts/build-phone.sh --release         # target/aarch64-unknown-linux-musl/release/skyctrl
-    scripts/make-release.sh                  # the tarball with install.sh
-    PHONE=user@phone scripts/install-phone.sh
-
-`cargo build` and `cargo test` work on the PC too. Translations: `python3 -I scripts/i18n.py table .`
-builds `data/i18n/{nl,fr,de}.json` from `data/i18n/manual-*.json` and lists anything untranslated in
-`data/i18n/missing.tsv`. The app icon is drawn by `python3 -I scripts/make-icon.py
-data/icons/com.vknxworks.SkyCtrl.png`.
-
-## Testing hooks
-
-- `SKYCTRL_TEST=1`: a separate instance (`com.vknxworks.SkyCtrl.Test`) with its own D-Bus name,
-  notifications, autostart entry and keyring items. Use it with temporary `XDG_CONFIG_HOME`,
-  `XDG_DATA_HOME`, `XDG_CACHE_HOME` and `HOME`.
-- `SKYCTRL_IMPORT=backup.json`: applies a backup at start (places and settings).
-- `SKYCTRL_TAB=today|hourly|daily|places`, `SKYCTRL_PAGE=settings,you,air,alerts,day/2,search,…`
-  (several, 6 seconds apart), `SKYCTRL_SCROLL=0,700,1400` (scrolls the tabs, 4 seconds apart).
-- `SKYCTRL_FAKE_LOCATION=50.8467,4.3525`: "Current location" answers with that point.
-- `SKYCTRL_SEARCH=Gent`: fills the place search.
-- `SKYCTRL_CHECK_NOW=1`: runs the background check 5 seconds after start and sends one of every
-  notification; `SKYCTRL_FAKE_ALERT=1` adds a made-up warning (marked as a test).
-- `SKYCTRL_QUIT_AFTER=40`: quits after 40 seconds and takes back every notification it sent.
-- `SKYCTRL_TEST_BASE=http://127.0.0.1:PORT`: sends every request to a local test server.
-
 ## Data and credits
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) and
@@ -113,6 +83,10 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) and
 Atmosphere Monitoring Service (CAMS) through Open-Meteo; places from GeoNames through Open-Meteo;
 warnings from [MeteoAlarm](https://meteoalarm.org/); NUTS regions from Eurostat's GISCO. SkyCtrl is
 not made or endorsed by any of them.
+
+## Building
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for building from source.
 
 ## Licence
 

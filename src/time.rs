@@ -34,8 +34,8 @@ impl Zone {
     }
     /// Local midnight of the day holding `t`.
     pub fn day_start(&self, t: i64) -> i64 {
-        let Some(d) = self.at(t) else { return t - t.rem_euclid(86400) };
-        glib::DateTime::new(&self.0, d.year(), d.month(), d.day_of_month(), 0, 0, 0.0).map(|m| m.to_unix()).unwrap_or(t - t.rem_euclid(86400))
+        let Some(d) = self.at(t) else { return t.div_euclid(86400).saturating_mul(86400) };
+        glib::DateTime::new(&self.0, d.year(), d.month(), d.day_of_month(), 0, 0, 0.0).map(|m| m.to_unix()).unwrap_or(t.div_euclid(86400).saturating_mul(86400))
     }
     /// (year, month, day, hour, minute, weekday 1 = Monday).
     pub fn parts(&self, t: i64) -> (i32, i32, i32, i32, i32, i32) {
@@ -153,10 +153,20 @@ pub fn date_time(z: &Zone, t: i64) -> String {
 }
 
 /// "5 min ago", "2 h ago", or the date.
+/// [ago] in the middle of a sentence ("updated just now"): a capital first letter made small.
+pub fn ago_inline(at: i64) -> String {
+    let s = ago(at);
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) if f.is_uppercase() && c.clone().next().is_some_and(|n| n.is_lowercase()) => f.to_lowercase().chain(c).collect(),
+        _ => s,
+    }
+}
+
 pub fn ago(t: i64) -> String {
     let d = (now() - t).max(0);
     if d < 60 {
-        t_("Just now")
+        crate::i18n::t("Just now").to_string()
     } else if d < 3600 {
         crate::i18n::f("{n} min ago", &[("n", &(d / 60))])
     } else if d < 86400 {
@@ -166,12 +176,36 @@ pub fn ago(t: i64) -> String {
     }
 }
 
-fn t_(s: &'static str) -> String {
-    t(s).to_string()
-}
+
 
 /// "9 h 12 min".
 pub fn duration(secs: i64) -> String {
     let m = (secs.max(0) + 30) / 60;
     crate::i18n::f("{h} h {m} min", &[("h", &(m / 60)), ("m", &(m % 60))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn day_start_across_daylight_saving() {
+        let z = Zone::new("Europe/Brussels", 0);
+        // 29 March 2026, 12:00 UTC (summer time began at 01:00 UTC): midnight was 23:00 UTC the day before.
+        assert_eq!(z.day_start(1_774_785_600), 1_774_738_800);
+        // 25 October 2026, 12:00 UTC (back to winter time): midnight was 22:00 UTC the day before.
+        assert_eq!(z.day_start(1_792_929_600), 1_792_879_200);
+        assert_eq!(z.parts(1_792_929_600).3, 13);
+        // A day is 23 or 25 hours long then.
+        assert_eq!(z.make(2026, 3, 30, 0, 0).unwrap() - z.make(2026, 3, 29, 0, 0).unwrap(), 23 * 3600);
+        assert_eq!(z.make(2026, 10, 26, 0, 0).unwrap() - z.make(2026, 10, 25, 0, 0).unwrap(), 25 * 3600);
+    }
+
+    #[test]
+    fn broken_zones_fall_back() {
+        // An unknown name with an offset: that offset; nonsense times don't panic.
+        let z = Zone::new("Not/AZone", 3600);
+        assert_eq!(z.parts(0).3, 1);
+        let _ = (z.day_start(i64::MAX), z.day_start(i64::MIN), z.parts(i64::MAX), z.make(2026, 13, 40, 25, 61));
+    }
 }

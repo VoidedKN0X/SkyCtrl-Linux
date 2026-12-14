@@ -101,9 +101,9 @@ pub fn weather_header(win: &Window) -> gtk::Box {
             spinner.set_visible(s.loading);
             refresh.set_sensitive(!s.loading);
             let text = match (&s.error, &s.forecast) {
-                (Some(e), Some(fc)) => f("Offline · {when} · {error}", &[("when", &crate::time::ago(fc.fetched)), ("error", e)]),
+                (Some(e), Some(fc)) => f("Offline · {when} · {error}", &[("when", &crate::time::ago_inline(fc.fetched)), ("error", e)]),
                 (Some(e), None) => e.clone(),
-                (None, Some(fc)) => f("Updated {when} · {source}", &[("when", &crate::time::ago(fc.fetched)), ("source", &source_name(&fc.source))]),
+                (None, Some(fc)) => f("Updated {when} · {source}", &[("when", &crate::time::ago_inline(fc.fetched)), ("source", &source_name(&fc.source))]),
                 (None, None) if s.loading => t("Loading the forecast…").into(),
                 _ => String::new(),
             };
@@ -151,7 +151,8 @@ pub fn pick_place(win: &Window) {
     });
 }
 
-/// The floating tab bar: a pill only as wide as its tabs, centred. The selected tab shows its icon
+/// The floating tab bar: a pill only as wide as its tabs, centred, in the see-through bar tone over a
+/// blur of the page (blurbar.rs). The selected tab shows its icon
 /// and name on a soft block of a deeper accent tone; the others just their icon.
 fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -220,8 +221,31 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let bar = tab_bar(&stack, &tabs);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
-    overlay.add_overlay(&bar);
+    // It floats over the page with the page blurred behind it (blurbar.rs, Android's 30 dp bar blur).
+    let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
+    bar_blur.set_halign(gtk::Align::Center);
+    bar_blur.set_valign(gtk::Align::End);
+    overlay.add_overlay(&bar_blur);
+    // Nothing is focused when a tab opens, so no text field opens the keyboard by itself.
+    {
+        let unfocus = |st: &adw::ViewStack| {
+            if let Some(root) = st.root() {
+                root.set_focus(None::<&gtk::Widget>);
+            }
+        };
+        stack.connect_visible_child_notify(unfocus);
+        // After the window has picked its first focus.
+        stack.connect_map(move |st| {
+            let st = st.clone();
+            gtk::glib::idle_add_local_once(move || unfocus(&st));
+        });
+    }
     win.set_tabs(Some(stack.clone()));
+    // SKYCTRL_TEST_FRAMES=12: after 12 s, scrolls the visible list for 4 s and prints the frame times.
+    #[cfg(feature = "testhooks")]
+    if crate::is_test() {
+        crate::ui::frametest::schedule(&stack, "SKYCTRL_TEST_FRAMES");
+    }
     let tv = adw::ToolbarView::new();
     let h = adw::HeaderBar::builder().show_title(false).build();
     h.set_visible(false);
@@ -229,7 +253,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     tv.set_content(Some(&overlay));
     // Tablets and foldables: the tabs move to a header, the floating bar goes.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 700.0, adw::LengthUnit::Sp));
-    wide.add_setter(&bar, "visible", Some(&false.to_value()));
+    wide.add_setter(&bar_blur, "visible", Some(&false.to_value()));
     wide.add_setter(&h, "visible", Some(&true.to_value()));
     let top = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Wide).build();
     h.set_title_widget(Some(&top));
@@ -268,11 +292,11 @@ pub fn after_start(win: &Window) {
     run_pending(win);
     refresh_selected(win, false);
     // For checking screens on a device: SKYCTRL_TAB=daily, SKYCTRL_PAGE=you|settings|air|day/2|…
-    if let Ok(t) = std::env::var("SKYCTRL_TAB") {
+    if let Ok(t) = hook!("SKYCTRL_TAB") {
         win.select_tab(&t);
     }
     // Several, a few seconds apart: SKYCTRL_PAGE=settings,you.
-    if let Ok(p) = std::env::var("SKYCTRL_PAGE") {
+    if let Ok(p) = hook!("SKYCTRL_PAGE") {
         for (i, target) in p.split(',').map(str::to_string).enumerate() {
             let w = win.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(300 + 6000 * i as u64), move || crate::ui::open_target(&w, &target));

@@ -470,3 +470,25 @@ pub fn menu_popover(items: Vec<(String, bool, Rc<dyn Fn()>)>) -> gtk::Popover {
     pop.set_child(Some(&b));
     pop
 }
+
+/// Keeps `f` (a change listener that usually holds widgets of its screen) only while `owner` is on
+/// screen: when `owner` loses its parent for good (its page was closed), `f` is dropped at once, so
+/// the closed screen can be freed instead of living on in the listener list.
+pub fn release_when_closed<F: ?Sized + 'static>(owner: &gtk::Widget, f: std::rc::Rc<F>) -> std::rc::Rc<std::cell::RefCell<Option<std::rc::Rc<F>>>> {
+    use gtk::prelude::*;
+    let slot = std::rc::Rc::new(std::cell::RefCell::new(Some(f)));
+    let s2 = slot.clone();
+    owner.connect_notify_local(Some("parent"), move |w, _| {
+        if w.parent().is_some() {
+            return;
+        }
+        // Moved to another container in the same go: keep it.
+        let (weak, s3) = (w.downgrade(), s2.clone());
+        gtk::glib::idle_add_local_once(move || {
+            if weak.upgrade().is_none_or(|w| w.parent().is_none() && !w.is::<gtk::Root>()) {
+                s3.borrow_mut().take();
+            }
+        });
+    });
+    slot
+}

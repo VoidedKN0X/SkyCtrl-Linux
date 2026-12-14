@@ -67,7 +67,7 @@ pub fn tab(win: &Window) -> gtk::Widget {
 /// For checking screens on a device: SKYCTRL_SCROLL=0,900,1800 scrolls the tabs to those positions,
 /// one every 4 seconds, starting 4 seconds after the start (screens can't be scrolled by script).
 pub fn scroll_hook(sc: &gtk::ScrolledWindow) {
-    let Ok(v) = std::env::var("SKYCTRL_SCROLL") else { return };
+    let Ok(v) = hook!("SKYCTRL_SCROLL") else { return };
     for (i, y) in v.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).enumerate() {
         let sc = sc.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_secs(4 + 4 * i as u64), move || sc.vadjustment().set_value(y));
@@ -118,10 +118,10 @@ fn render(win: &Window, body: &gtk::Box) {
     let zone = weather::zone(&place);
 
     // Warnings first (SKYCTRL_FAKE_ALERT=1 adds a made-up one, for testing).
-    let fake = crate::notify::fake_alert();
+    let fake = if hook!("SKYCTRL_FAKE_ALERT").is_ok() { Some(crate::notify::fake_alert()) } else { None };
     let mut alerts = fc.active_alerts(now);
-    if std::env::var("SKYCTRL_FAKE_ALERT").is_ok() {
-        alerts.insert(0, &fake);
+    if let Some(fake) = &fake {
+        alerts.insert(0, fake);
     }
     for a in alerts.iter().take(2) {
         body.append(&alert_banner(win, a, &zone));
@@ -350,10 +350,13 @@ pub fn tile(icon: &str, title: &str, value: &str, sub: &str, extra: Option<gtk::
     let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     head.append(&gtk::Image::builder().icon_name(icon).pixel_size(14).css_classes(["muted"]).build());
-    head.append(&gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label"]).build());
+    head.append(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["ctrl-label"]).build());
     b.append(&head);
     let vrow = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    vrow.append(&gtk::Label::builder().label(value).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-value"]).build());
+    // Next to a drawing (the wind arrow) the value is a size smaller, so "25 km/h" fits a half-width tile.
+    let class = if extra.is_some() { "tile-value-small" } else { "tile-value" };
+    // Long words ("24 · Redelijk") wrap onto a second line instead of being cut off.
+    vrow.append(&gtk::Label::builder().label(value).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes([class]).build());
     if let Some(e) = extra {
         vrow.append(&e);
     }

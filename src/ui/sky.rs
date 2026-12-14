@@ -114,8 +114,8 @@ fn drops(cr: &Context, x: f64, y: f64, s: f64, n: usize, c: C) {
     let _ = cr.stroke();
 }
 
-fn flakes(cr: &Context, x: f64, y: f64, s: f64, n: usize) {
-    set(cr, hex(0xFFFFFF), 1.0);
+fn flakes(cr: &Context, x: f64, y: f64, s: f64, n: usize, c: C) {
+    set(cr, c, 1.0);
     for i in 0..n {
         let dx = x + s * (0.3 + 0.2 * i as f64);
         let dy = y + if i % 2 == 0 { s * 0.04 } else { s * 0.14 };
@@ -137,11 +137,21 @@ fn bolt(cr: &Context, x: f64, y: f64, s: f64) {
     let _ = cr.fill();
 }
 
-/// The condition art in a square at (x, y) of side `s`. `dark_ui`: clouds a touch lighter.
+/// The condition art in a square at (x, y) of side `s`, on the sky.
 pub fn art(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64) {
-    let light_cloud = hex(0xE8EBF2);
-    let grey_cloud = hex(0xA9B1C2);
-    let dark_cloud = hex(0x7B8496);
+    art_in(cr, cond, day, x, y, s, spin, false);
+}
+
+/// The condition art on a card: in the light look the clouds are a few tones darker, or white
+/// clouds would vanish on the light card.
+pub fn art_on_card(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64) {
+    art_in(cr, cond, day, x, y, s, 0.0, !crate::theme::palette().dark);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn art_in(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64, on_light: bool) {
+    let (light_cloud, grey_cloud, dark_cloud) = if on_light { (hex(0xB4BCCB), hex(0x8D96A8), hex(0x646D80)) } else { (hex(0xE8EBF2), hex(0xA9B1C2), hex(0x7B8496)) };
+    let flake = if on_light { hex(0x7DA3D8) } else { hex(0xFFFFFF) };
     let rain = hex(0x60A5FA);
     let body = |cr: &Context, small: bool| {
         if day {
@@ -190,7 +200,7 @@ pub fn art(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f6
         Cond::Sleet => {
             cloud(cr, x + s * 0.52, y + s * 0.46, s * 0.7, grey_cloud, 1.0);
             drops(cr, x - s * 0.06, y + s * 0.7, s, 1, rain);
-            flakes(cr, x + s * 0.2, y + s * 0.72, s, 2);
+            flakes(cr, x + s * 0.2, y + s * 0.72, s, 2, flake);
         }
         Cond::LightSnow | Cond::Snow | Cond::HeavySnow | Cond::SnowShowers => {
             if cond == Cond::SnowShowers {
@@ -201,7 +211,7 @@ pub fn art(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f6
                 Cond::LightSnow => 2,
                 Cond::HeavySnow => 4,
                 _ => 3,
-            });
+            }, flake);
         }
         Cond::Thunder | Cond::Hail => {
             cloud(cr, x + s * 0.52, y + s * 0.42, s * 0.72, dark_cloud, 1.0);
@@ -225,7 +235,7 @@ pub fn icon(cond: Cond, day: bool, size: i32) -> gtk::DrawingArea {
     d.update_property(&[gtk::accessible::Property::Label(cond.name())]);
     d.set_draw_func(move |_, cr, w, h| {
         let s = w.min(h) as f64;
-        art(cr, cond, day, (w as f64 - s) / 2.0, (h as f64 - s) / 2.0, s, 0.0);
+        art_on_card(cr, cond, day, (w as f64 - s) / 2.0, (h as f64 - s) / 2.0, s);
     });
     d
 }
@@ -262,16 +272,28 @@ pub fn background(cond: Cond, day: bool) -> gtk::DrawingArea {
         d.set_draw_func(move |_, cr, w, h| paint(cr, cond, day, w as f64, h as f64, t.get()));
     }
     if animate {
+        // The timer runs only while the sky is on screen (mapped): no wake-ups on other tabs, on
+        // pushed pages or with the window closed.
         let start = glib::monotonic_time();
-        let weak = d.downgrade();
-        glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
-            let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
-            let active = d.is_mapped() && d.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_active() || w.is_visible() && w.is_mapped());
-            if active {
+        let timer: Rc<std::cell::RefCell<Option<glib::SourceId>>> = Rc::default();
+        let tm = timer.clone();
+        d.connect_map(move |d| {
+            if tm.borrow().is_some() {
+                return;
+            }
+            let (weak, t) = (d.downgrade(), t.clone());
+            let id = glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+                let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
                 t.set((glib::monotonic_time() - start) as f64 / 1_000_000.0);
                 d.queue_draw();
+                glib::ControlFlow::Continue
+            });
+            tm.replace(Some(id));
+        });
+        d.connect_unmap(move |_| {
+            if let Some(id) = timer.borrow_mut().take() {
+                id.remove();
             }
-            glib::ControlFlow::Continue
         });
     }
     d

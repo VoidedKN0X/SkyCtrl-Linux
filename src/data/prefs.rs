@@ -171,5 +171,17 @@ pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
 pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn(&Prefs) + 'static) {
     use gtk::prelude::*;
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
-    WATCHERS.with(|w| w.borrow_mut().push((weak, std::rc::Rc::new(f))));
+    let slot = crate::ui::widgets::release_when_closed(owner.upcast_ref(), std::rc::Rc::new(f) as std::rc::Rc<dyn Fn(&Prefs)>);
+    WATCHERS.with(|w| {
+        w.borrow_mut().push((
+            weak,
+            std::rc::Rc::new(move |x: &Prefs| {
+                // No borrow is held while it runs.
+                let f = slot.borrow().clone();
+                if let Some(f) = f {
+                    f(x);
+                }
+            }),
+        ))
+    });
 }

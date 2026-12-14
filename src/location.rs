@@ -25,7 +25,7 @@ pub enum Fix {
 
 /// For tests on a device: SKYCTRL_FAKE_LOCATION="50.8467,4.3525".
 fn fake() -> Option<(f64, f64)> {
-    let v = std::env::var("SKYCTRL_FAKE_LOCATION").ok()?;
+    let v = hook!("SKYCTRL_FAKE_LOCATION").ok()?;
     let (a, b) = v.split_once(',')?;
     Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
 }

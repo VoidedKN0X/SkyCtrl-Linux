@@ -138,6 +138,19 @@ pub fn apply() {
     schedule();
 }
 
+/// This program's path for the autostart entry. While a new version is being installed over a
+/// running one, Linux reports the old file as "… (deleted)": then the installed copy
+/// (~/.local/bin/skyctrl) is the one to start.
+fn stable_exe() -> String {
+    let own = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
+    let own = own.trim_end_matches(" (deleted)").to_string();
+    if !own.is_empty() && std::path::Path::new(&own).is_file() {
+        return own;
+    }
+    let installed = glib::home_dir().join(".local/bin/skyctrl");
+    if installed.is_file() { installed.display().to_string() } else { "skyctrl".into() }
+}
+
 fn set_autostart(on: bool) {
     let dir = glib::user_config_dir().join("autostart");
     let file = dir.join(format!("{}.Background.desktop", crate::app_id()));
@@ -145,7 +158,7 @@ fn set_autostart(on: bool) {
         let _ = std::fs::remove_file(file);
         return;
     }
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "skyctrl".into());
+    let exe = stable_exe();
     let test = if crate::is_test() { "env SKYCTRL_TEST=1 " } else { "" };
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(file, format!("[Desktop Entry]\nType=Application\nName=SkyCtrl (background)\nComment=Weather warnings and forecast notifications\nExec={test}{exe} --background\nIcon=com.vknxworks.SkyCtrl\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"));
@@ -192,6 +205,9 @@ fn schedule() {
 /// Called once at start-up.
 pub fn start(app: &adw::Application) {
     APP.with(|a| a.replace(Some(app.clone())));
+    // Writes the autostart entry again (one left with an old or "(deleted)" path is repaired), or
+    // removes one left behind with "Run in the background" off.
+    set_autostart(prefs::load().background);
     let anchor = gtk::Label::new(None);
     // When the app itself refreshes the notification place, the current-weather notification follows.
     crate::weather::watch(&anchor, |id| {
@@ -259,7 +275,7 @@ async fn run_check(test: bool) {
     };
     let mut fc = (*fc).clone();
     // For tests on a device: SKYCTRL_FAKE_ALERT=1 adds a made-up warning.
-    if std::env::var("SKYCTRL_FAKE_ALERT").is_ok() {
+    if hook!("SKYCTRL_FAKE_ALERT").is_ok() {
         fc.alerts.insert(0, fake_alert());
     }
     let now = time::now();

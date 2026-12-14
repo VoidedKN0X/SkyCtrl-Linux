@@ -13,7 +13,14 @@ const AIR: &str = "european_aqi,us_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,sulphur
 pub const POLLEN: [&str; 6] = ["alder", "birch", "grass", "mugwort", "olive", "ragweed"];
 
 fn col(v: &Value, block: &str, name: &str) -> Vec<Option<f64>> {
-    v.get(block).and_then(|b| b.get(name)).and_then(|a| a.as_array()).map(|a| a.iter().map(|x| x.as_f64()).collect()).unwrap_or_default()
+    let mut c: Vec<Option<f64>> = v.get(block).and_then(|b| b.get(name)).and_then(|a| a.as_array()).map(|a| a.iter().map(|x| x.as_f64()).collect()).unwrap_or_default();
+    // Times (unix seconds) only between 1970 and 2100: anything else is broken data.
+    if name == "time" {
+        for t in &mut c {
+            *t = t.filter(|t| (0.0..4.1e9).contains(t));
+        }
+    }
+    c
 }
 
 fn num(v: &Value, block: &str, name: &str) -> Option<f64> {
@@ -169,7 +176,7 @@ fn parse_air(v: &Value) -> Air {
     for (i, t) in times.iter().enumerate() {
         let (Some(t), Some(e)) = (t, at(&eu, i)) else { continue };
         let t = *t as i64;
-        if t + 3600 > now {
+        if t.saturating_add(3600) > now {
             a.hourly.push((t, e));
         }
         let d = zone.day_start(t);
@@ -178,6 +185,6 @@ fn parse_air(v: &Value) -> Air {
             _ => daily.push((d, e)),
         }
     }
-    a.daily = daily.into_iter().filter(|(d, _)| *d + 86400 > now).collect();
+    a.daily = daily.into_iter().filter(|(d, _)| d.saturating_add(86400) > now).collect();
     a
 }

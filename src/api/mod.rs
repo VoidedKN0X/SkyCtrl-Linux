@@ -67,7 +67,7 @@ pub fn humanize(err: &anyhow::Error) -> String {
 /// (the path keeps the real host's name as its first part). Never set in normal use.
 pub fn test_base() -> Option<&'static str> {
     static B: OnceLock<Option<String>> = OnceLock::new();
-    B.get_or_init(|| std::env::var("SKYCTRL_TEST_BASE").ok().filter(|s| s.starts_with("http://127.0.0.1") || s.starts_with("http://localhost"))).as_deref()
+    B.get_or_init(|| hook!("SKYCTRL_TEST_BASE").ok().filter(|s| s.starts_with("http://127.0.0.1") || s.starts_with("http://localhost"))).as_deref()
 }
 
 pub fn client() -> &'static reqwest::Client {
@@ -111,12 +111,10 @@ pub async fn get_json<T: serde::de::DeserializeOwned>(url: &str) -> anyhow::Resu
         }
     }
     if !status.is_success() {
-        // Open-Meteo explains in {"reason": "..."}.
-        let reason = serde_json::from_slice::<serde_json::Value>(&body).ok().and_then(|v| v.get("reason").and_then(|r| r.as_str()).map(str::to_string));
+        // A friendly, translated message (the service's own English "reason" isn't for people).
         return fail(status.as_u16(), match status.as_u16() {
-            429 => t("The weather service is busy. Try again in a minute.").to_string(),
-            s if s >= 500 => t("The weather service has a problem right now. Try again later.").to_string(),
-            _ => reason.unwrap_or_else(|| format!("HTTP {}", status.as_u16())),
+            429 => t("The weather service is busy. Try again in a minute."),
+            _ => t("The weather service has a problem right now. Try again later."),
         });
     }
     Ok(serde_json::from_slice(&body)?)
