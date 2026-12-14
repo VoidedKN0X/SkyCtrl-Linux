@@ -478,16 +478,22 @@ pub fn release_when_closed<F: ?Sized + 'static>(owner: &gtk::Widget, f: std::rc:
     use gtk::prelude::*;
     let slot = std::rc::Rc::new(std::cell::RefCell::new(Some(f)));
     let s2 = slot.clone();
-    owner.connect_notify_local(Some("parent"), move |w, _| {
-        if w.parent().is_some() {
-            return;
-        }
-        // Moved to another container in the same go: keep it.
-        let (weak, s3) = (w.downgrade(), s2.clone());
-        gtk::glib::idle_add_local_once(move || {
-            if weak.upgrade().is_none_or(|w| w.parent().is_none() && !w.is::<gtk::Root>()) {
-                s3.borrow_mut().take();
+    // Watched from the next main-loop turn on: being put into its first parent isn't a change
+    // (and a notify::parent handler running inside that first set_parent crashed GTK).
+    let w0 = owner.downgrade();
+    gtk::glib::idle_add_local_once(move || {
+        let Some(w0) = w0.upgrade() else { return };
+        w0.connect_notify_local(Some("parent"), move |w, _| {
+            if w.parent().is_some() {
+                return;
             }
+            // Moved to another container in the same go: keep it.
+            let (weak, s3) = (w.downgrade(), s2.clone());
+            gtk::glib::idle_add_local_once(move || {
+                if weak.upgrade().is_none_or(|w| w.parent().is_none() && !w.is::<gtk::Root>()) {
+                    s3.borrow_mut().take();
+                }
+            });
         });
     });
     slot

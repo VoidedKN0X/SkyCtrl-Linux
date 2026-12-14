@@ -52,14 +52,6 @@ mod fuzz_tests;
 #[cfg(all(test, feature = "testhooks"))]
 mod fuzzmock;
 
-// blurbar.rs logs with tracing::info!/warn!. This app has no tracing crate: `tracing` is the app
-// itself; warnings go to stderr, info is dropped.
-extern crate self as tracing;
-#[macro_export]
-macro_rules! info { ($($t:tt)*) => { { let _ = format_args!($($t)*); } } }
-#[macro_export]
-macro_rules! warn { ($($t:tt)*) => { eprintln!($($t)*) } }
-
 
 use adw::prelude::*;
 use gtk::gio;
