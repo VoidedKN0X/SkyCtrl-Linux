@@ -374,3 +374,25 @@ mod tests {
         assert_eq!(Cond::from_met("lightsleetshowers_day"), Cond::Sleet);
     }
 }
+
+#[cfg(test)]
+mod day_tests {
+    use super::*;
+
+    #[test]
+    fn days_from_hours_groups_local_days() {
+        let z = crate::time::Zone::new("Europe/Brussels", 0);
+        // 14 Dec 2026 00:00 Brussels = 13 Dec 23:00 UTC.
+        let start = 1797202800;
+        let hours: Vec<Hour> = (0..48)
+            .map(|i| Hour { time: start + i * 3600, temp: (i % 24) as f64, precip: if i == 30 { 2.0 } else { 0.0 }, cond: if i == 30 { Cond::Rain } else { Cond::Cloudy }, day: (8..17).contains(&(i % 24)), wind: 10.0, ..Default::default() })
+            .collect();
+        let days = days_from_hours(&hours, &z);
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[0].time, start);
+        assert_eq!(days[0].max, 23.0);
+        assert_eq!(days[1].precip, 2.0);
+        // One rainy hour doesn't make a rainy day.
+        assert_eq!(days[1].cond, Cond::Cloudy);
+    }
+}

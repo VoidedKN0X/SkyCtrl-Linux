@@ -117,8 +117,12 @@ fn render(win: &Window, body: &gtk::Box) {
     let now = time::now();
     let zone = weather::zone(&place);
 
-    // Warnings first.
-    let alerts = fc.active_alerts(now);
+    // Warnings first (SKYCTRL_FAKE_ALERT=1 adds a made-up one, for testing).
+    let fake = crate::notify::fake_alert();
+    let mut alerts = fc.active_alerts(now);
+    if std::env::var("SKYCTRL_FAKE_ALERT").is_ok() {
+        alerts.insert(0, &fake);
+    }
     for a in alerts.iter().take(2) {
         body.append(&alert_banner(win, a, &zone));
     }
@@ -478,14 +482,17 @@ pub fn sun_moon_box(lat: f64, lon: f64, day_t: i64, now: i64, zone: &Zone) -> gt
     mrow.append(&charts::moon(phase, 44));
     let mt = gtk::Box::new(gtk::Orientation::Vertical, 2);
     mt.set_hexpand(true);
-    mt.append(&gtk::Label::builder().label(astro::phase_name(phase)).xalign(0.0).css_classes(["tile-value-small"]).build());
+    mt.append(&gtk::Label::builder().label(astro::phase_name(phase)).xalign(0.0).wrap(true).css_classes(["tile-value-small"]).build());
     mt.append(&gtk::Label::builder().label(f("{percent} lit", &[("percent", &units::percent(illum * 100.0))])).xalign(0.0).css_classes(["tile-sub"]).build());
     mrow.append(&mt);
     let (mr, ms) = astro::moon_times(midnight, lat, lon);
-    let times = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    times.append(&gtk::Label::builder().label(f("Moonrise {time}", &[("time", &mr.map(|x| time::clock(zone, x)).unwrap_or_else(|| "–".into()))])).xalign(1.0).css_classes(["tile-sub"]).build());
-    times.append(&gtk::Label::builder().label(f("Moonset {time}", &[("time", &ms.map(|x| time::clock(zone, x)).unwrap_or_else(|| "–".into()))])).xalign(1.0).css_classes(["tile-sub"]).build());
-    mrow.append(&times);
+    // Rise and set under the phase (side by side they don't fit a phone in every language).
+    let times = format!(
+        "{} · {}",
+        f("Moonrise {time}", &[("time", &mr.map(|x| time::clock(zone, x)).unwrap_or_else(|| "–".into()))]),
+        f("Moonset {time}", &[("time", &ms.map(|x| time::clock(zone, x)).unwrap_or_else(|| "–".into()))])
+    );
+    mt.append(&gtk::Label::builder().label(times).xalign(0.0).wrap(true).css_classes(["tile-sub"]).build());
     b.append(&mrow);
     b
 }
