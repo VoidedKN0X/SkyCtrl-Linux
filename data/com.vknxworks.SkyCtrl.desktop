@@ -1,0 +1,40 @@
+[Desktop Entry]
+Type=Application
+Name=SkyCtrl
+GenericName=Weather
+GenericName[nl]=Weer
+GenericName[fr]=Météo
+GenericName[de]=Wetter
+Comment=Weather for your places: forecasts, the next 2 hours, air quality, pollen and warnings
+Comment[nl]=Het weer voor je plaatsen: verwachtingen, luchtkwaliteit, pollen en waarschuwingen
+Comment[fr]=La météo de vos lieux : prévisions, qualité de l'air, pollens et avertissements
+Comment[de]=Das Wetter für deine Orte: Vorhersagen, Luftqualität, Pollen und Warnungen
+Exec=skyctrl
+Icon=com.vknxworks.SkyCtrl
+Terminal=false
+Categories=Utility;GTK;
+Keywords=weather;forecast;rain;temperature;air quality;pollen;warnings;weer;météo;Wetter;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=places;add-place;daily;
+
+[Desktop Action places]
+Name=Places
+Name[nl]=Plaatsen
+Name[fr]=Lieux
+Name[de]=Orte
+Exec=skyctrl --places
+
+[Desktop Action add-place]
+Name=Add a place
+Name[nl]=Plaats toevoegen
+Name[fr]=Ajouter un lieu
+Name[de]=Ort hinzufügen
+Exec=skyctrl --add-place
+
+[Desktop Action daily]
+Name=16-day forecast
+Name[nl]=Verwachting voor 16 dagen
+Name[fr]=Prévisions sur 16 jours
+Name[de]=16-Tage-Vorhersage
+Exec=skyctrl --daily

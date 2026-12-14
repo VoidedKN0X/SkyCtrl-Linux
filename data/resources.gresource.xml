@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/vknxworks/SkyCtrl">
+    <file>style.css</file>
+    <file alias="icons/scalable/actions/sky-air-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-air-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-gauge-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-gauge-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-humidity-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-humidity-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-near-me-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-near-me-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-person-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-person-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-pollen-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-pollen-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-schedule-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-schedule-symbolic.svg</file>
+    <file alias="icons/scalable/actions/sky-thermometer-symbolic.svg" preprocess="xml-stripblanks">icons/scalable/actions/sky-thermometer-symbolic.svg</file>
+  </gresource>
+</gresources>
