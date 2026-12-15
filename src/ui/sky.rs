@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Weather drawn in code (no image files): the condition art (sun, moon, clouds, rain, snow,
 //! lightning) in any size, the moon in its phase, and the animated sky behind the current weather.
-//! The animation runs at 20 frames a second only while it's on screen and SkyCtrl is in front; with
+//! The animation runs (20 frames a second for rain and snow, 10 for the rest) only while it's on screen; with
 //! "Animated backgrounds" off it's one still picture.
 
 use std::cell::Cell;
@@ -282,7 +282,11 @@ pub fn background(cond: Cond, day: bool) -> gtk::DrawingArea {
                 return;
             }
             let (weak, t) = (d.downgrade(), t.clone());
-            let id = glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+            // Each frame redraws the page (and the blurred strip under the tab bar): about 2 % of a
+            // core per frame a second on the phone. Rain, snow and lightning move fast and get 20
+            // frames a second; drifting clouds, twinkling stars and the sun's glow look the same at 10.
+            let fast = cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail);
+            let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 50 } else { 100 }), move || {
                 let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
                 t.set((glib::monotonic_time() - start) as f64 / 1_000_000.0);
                 d.queue_draw();

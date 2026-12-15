@@ -48,6 +48,14 @@ pub fn weather_tab(win: &Window, render: impl Fn(&Window, &gtk::Box) + 'static) 
         }
     };
     redo(true);
+    // Test hook: SKYCTRL_REBUILD=<s> builds the tab again every <s> seconds (memory checks).
+    if let Some(secs) = hook!("SKYCTRL_REBUILD").ok().and_then(|v| v.parse::<u32>().ok()) {
+        let r = redo.clone();
+        gtk::glib::timeout_add_seconds_local(secs, move || {
+            r(true);
+            gtk::glib::ControlFlow::Continue
+        });
+    }
     let r = redo.clone();
     places::watch(&body, move || r(false));
     let r = redo.clone();
@@ -249,14 +257,26 @@ fn hero_art(cond: crate::model::Cond, day: bool) -> gtk::DrawingArea {
     }
     let sunny = day && matches!(cond, crate::model::Cond::Clear | crate::model::Cond::MostlyClear | crate::model::Cond::PartlyCloudy | crate::model::Cond::Showers | crate::model::Cond::SnowShowers);
     if sunny && prefs::load().animations {
-        let weak = d.downgrade();
-        gtk::glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
-            let Some(d) = weak.upgrade() else { return gtk::glib::ControlFlow::Break };
-            if d.is_mapped() {
+        // The sun turns only while it's on screen: no wake-ups on other tabs or with the window closed.
+        let timer: Rc<RefCell<Option<gtk::glib::SourceId>>> = Rc::default();
+        let tm = timer.clone();
+        d.connect_map(move |d| {
+            if tm.borrow().is_some() {
+                return;
+            }
+            let (weak, spin) = (d.downgrade(), spin.clone());
+            let id = gtk::glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+                let Some(d) = weak.upgrade() else { return gtk::glib::ControlFlow::Break };
                 spin.set(spin.get() + 0.01);
                 d.queue_draw();
+                gtk::glib::ControlFlow::Continue
+            });
+            tm.replace(Some(id));
+        });
+        d.connect_unmap(move |_| {
+            if let Some(id) = timer.borrow_mut().take() {
+                id.remove();
             }
-            gtk::glib::ControlFlow::Continue
         });
     }
     d

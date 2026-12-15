@@ -377,6 +377,34 @@ pub fn divider_plain() -> gtk::Box {
 pub fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        #[cfg(feature = "testhooks")]
+        leakcheck::removed(&c);
+    }
+}
+
+/// Test hook (SKYCTRL_LEAKCHECK=1): widgets taken off the screen by [clear] must be freed; the ones
+/// still alive a few seconds later (held by a reference cycle) are counted and printed.
+#[cfg(feature = "testhooks")]
+mod leakcheck {
+    use gtk::prelude::*;
+    thread_local! {
+        static GONE: std::cell::RefCell<Vec<(String, gtk::glib::WeakRef<gtk::Widget>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    pub fn removed(w: &gtk::Widget) {
+        if hook!("SKYCTRL_LEAKCHECK").is_err() {
+            return;
+        }
+        let first = GONE.with(|g| {
+            let mut g = g.borrow_mut();
+            g.push((format!("{} {:?}", w.type_().name(), w.css_classes()), w.downgrade()));
+            g.len() == 1
+        });
+        if first {
+            gtk::glib::timeout_add_seconds_local_once(4, || {
+                let alive: Vec<String> = GONE.with(|g| g.take().into_iter().filter(|(_, w)| w.upgrade().is_some()).map(|(n, _)| n).collect());
+                eprintln!("leakcheck: {} removed widgets still alive {:?}", alive.len(), alive.iter().take(8).collect::<Vec<_>>());
+            });
+        }
     }
 }
 

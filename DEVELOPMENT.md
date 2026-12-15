@@ -37,3 +37,8 @@ release): `scripts/build-phone.sh --release --features testhooks`, `cargo test -
 - `SKYCTRL_TEST_BASE=http://127.0.0.1:PORT`: sends every request to a local test server.
 - `SKYCTRL_TEST_FRAMES=12`: scrolls the visible list for 4 s after 12 s and prints the frame times
   (`CTRL_BLUR=0` turns the blur behind the tab bar off, `CTRL_BLUR_RADIUS=<px>` changes its radius).
+
+`CTRL_FONT_SCALE=1.25` scales every text as the phone's text size setting would (GtkSettings gtk-xft-dpi), for
+checking layouts with large text.
+`SKYCTRL_LEAKCHECK=1` prints how many widgets taken off the screen are still alive 4 s later (a reference
+cycle); `SKYCTRL_REBUILD=20` builds the weather tabs again every 20 s (memory checks).
