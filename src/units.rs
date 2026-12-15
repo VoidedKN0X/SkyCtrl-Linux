@@ -47,8 +47,9 @@ pub fn wind_value(kmh: f64) -> f64 {
 }
 
 /// "21 km/h".
+/// Kept on one line: "gusts 49 km/h" wrapped as "49 km/" and "h" on a narrow tile.
 pub fn wind(kmh: f64) -> String {
-    format!("{} {}", wind_value(kmh).round(), wind_unit())
+    format!("{}\u{a0}{}", wind_value(kmh).round(), wind_unit().replace('/', "/\u{2060}"))
 }
 
 pub fn precip_unit() -> &'static str {
