@@ -1,5 +1,7 @@
 # SkyCtrl for Linux phones
 
+[![Tests](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml)
+
 SkyCtrl is a weather app for Linux phones (postmarketOS, Mobian and others with Phosh), part of the
 VKNXWorks "Ctrl" series. It's native Rust with GTK4 and libadwaita, has no Android version and needs
 no account or key: it talks straight to public weather services and sends them only the places you
@@ -97,6 +99,17 @@ not made or endorsed by any of them.
 ## Building
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for building from source.
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum SkyCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify SkyCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/SkyCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## Licence
 
