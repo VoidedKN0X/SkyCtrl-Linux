@@ -23,7 +23,7 @@ pub fn open(win: &Window) {
     let names = gtk::Box::new(gtk::Orientation::Vertical, 4);
     names.set_valign(gtk::Align::Center);
     names.append(&gtk::Label::builder().label("SkyCtrl").xalign(0.0).css_classes(["title-2"]).build());
-    let count = gtk::Label::builder().xalign(0.0).css_classes(["mono", "dim-label"]).build();
+    let count = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["mono", "dim-label"]).build();
     names.append(&count);
     header.append(&names);
     body.append(&header);

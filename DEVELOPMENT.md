@@ -42,3 +42,12 @@ release): `scripts/build-phone.sh --release --features testhooks`, `cargo test -
 checking layouts with large text.
 `SKYCTRL_LEAKCHECK=1` prints how many widgets taken off the screen are still alive 4 s later (a reference
 cycle); `SKYCTRL_REBUILD=20` builds the weather tabs again every 20 s (memory checks).
+
+### Long runs and large text (test builds)
+
+`SKYCTRL_TEST_SOAK=5` goes back to the first screen and opens the next tab or screen every 5 s, round and
+round (`SKYCTRL_TEST_SOAK_ONLY=a,b` only those steps; `blank` is a plain page to compare with), to watch
+memory, threads and file descriptors over long runs. `SKYCTRL_TEST_FONT=1.25` or `CTRL_FONT_SCALE=1.25` scales
+text like the system's text size and prints `TEST overflow` lines for anything wider than the window.
+`CTRL_TEST_RELEASE=1` reports whether closed screens are freed (release.rs; `=0` keeps their handlers).
+Run these in a private headless phoc (WLR_BACKENDS=headless, temp HOME/XDG, private D-Bus, throwaway keyring).

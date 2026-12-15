@@ -12,8 +12,11 @@ pub mod home;
 pub mod hourly;
 pub mod lock;
 pub mod places;
+pub mod release;
 pub mod settings;
 pub mod sky;
+#[cfg(feature = "testhooks")]
+pub mod soak;
 pub mod today;
 pub mod widgets;
 pub mod window;

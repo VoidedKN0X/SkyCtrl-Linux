@@ -6,11 +6,11 @@
 
 use std::cell::Cell;
 use std::f64::consts::PI;
-use std::rc::Rc;
 
 use gtk::cairo::Context;
 use gtk::glib;
 use gtk::prelude::*;
+use gtk::subclass::prelude::*;
 
 use crate::model::Cond;
 
@@ -138,22 +138,26 @@ fn bolt(cr: &Context, x: f64, y: f64, s: f64) {
 }
 
 /// The condition art in a square at (x, y) of side `s`, on the sky.
+#[allow(dead_code)]
 pub fn art(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64) {
-    art_in(cr, cond, day, x, y, s, spin, false);
+    art_in(cr, cond, day, x, y, s, spin, false, true);
 }
 
 /// The condition art on a card: in the light look the clouds are a few tones darker, or white
 /// clouds would vanish on the light card.
 pub fn art_on_card(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64) {
-    art_in(cr, cond, day, x, y, s, 0.0, !crate::theme::palette().dark);
+    art_in(cr, cond, day, x, y, s, 0.0, !crate::theme::palette().dark, true);
 }
 
 #[allow(clippy::too_many_arguments)]
-fn art_in(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64, on_light: bool) {
+fn art_in(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64, on_light: bool, with_body: bool) {
     let (light_cloud, grey_cloud, dark_cloud) = if on_light { (hex(0xB4BCCB), hex(0x8D96A8), hex(0x646D80)) } else { (hex(0xE8EBF2), hex(0xA9B1C2), hex(0x7B8496)) };
     let flake = if on_light { hex(0x7DA3D8) } else { hex(0xFFFFFF) };
     let rain = hex(0x60A5FA);
     let body = |cr: &Context, small: bool| {
+        if !with_body {
+            return;
+        }
         if day {
             sun(cr, x + s * if small { 0.36 } else { 0.5 }, y + s * if small { 0.36 } else { 0.5 }, s * if small { 0.16 } else { 0.22 }, spin);
         } else {
@@ -261,142 +265,429 @@ pub fn gradient(cond: Cond, day: bool) -> (C, C) {
 }
 
 /// The animated sky: a gradient for the weather, drifting clouds, falling rain or snow, twinkling
-/// stars or a slowly turning sun, and the odd flash of lightning.
-pub fn background(cond: Cond, day: bool) -> gtk::DrawingArea {
-    let d = gtk::DrawingArea::builder().hexpand(true).vexpand(true).build();
+/// stars or a slowly breathing sun glow, and the odd flash of lightning. Built from render nodes: the
+/// gradients are GPU gradients, each cloud and the rain drop are drawn once into a texture and only
+/// moved, stars and snowflakes are small rounded colour nodes, so a frame costs a few dozen nodes
+/// instead of painting the whole sky on the CPU and uploading it again.
+pub fn background(cond: Cond, day: bool) -> SkyBg {
+    let d: SkyBg = glib::Object::new();
+    d.set_hexpand(true);
+    d.set_vexpand(true);
     d.set_can_target(false);
-    let t = Rc::new(Cell::new(0.0f64));
-    let animate = crate::data::prefs::load().animations;
-    {
-        let t = t.clone();
-        d.set_draw_func(move |_, cr, w, h| paint(cr, cond, day, w as f64, h as f64, t.get()));
-    }
-    if animate {
-        // The timer runs only while the sky is on screen (mapped): no wake-ups on other tabs, on
-        // pushed pages or with the window closed.
-        let start = glib::monotonic_time();
-        let timer: Rc<std::cell::RefCell<Option<glib::SourceId>>> = Rc::default();
-        let tm = timer.clone();
-        d.connect_map(move |d| {
-            if tm.borrow().is_some() {
-                return;
-            }
-            let (weak, t) = (d.downgrade(), t.clone());
-            // Each frame redraws the page (and the blurred strip under the tab bar): about 2 % of a
-            // core per frame a second on the phone. Rain, snow and lightning move fast and get 20
-            // frames a second; drifting clouds, twinkling stars and the sun's glow look the same at 10.
-            let fast = cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail);
-            let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 50 } else { 100 }), move || {
-                let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
-                t.set((glib::monotonic_time() - start) as f64 / 1_000_000.0);
-                d.queue_draw();
-                glib::ControlFlow::Continue
-            });
-            tm.replace(Some(id));
-        });
-        d.connect_unmap(move |_| {
-            if let Some(id) = timer.borrow_mut().take() {
-                id.remove();
-            }
-        });
-    }
+    let imp = d.imp();
+    imp.cond.set(cond);
+    imp.day.set(day);
+    imp.animate.set(crate::data::prefs::load().animations);
+    SKIES.with(|s| s.borrow_mut().push(d.downgrade()));
     d
 }
 
-fn paint(cr: &Context, cond: Cond, day: bool, w: f64, h: f64, t: f64) {
-    let (top, bottom) = gradient(cond, day);
-    let g = gtk::cairo::LinearGradient::new(0.0, 0.0, 0.0, h);
-    g.add_color_stop_rgb(0.0, top.0, top.1, top.2);
-    g.add_color_stop_rgb(1.0, bottom.0, bottom.1, bottom.2);
-    let _ = cr.set_source(&g);
-    let _ = cr.paint();
-    let white = (1.0, 1.0, 1.0);
-    // Clear night: stars.
-    if !day && matches!(cond, Cond::Clear | Cond::MostlyClear | Cond::PartlyCloudy) {
-        for i in 0..40 {
-            let fi = i as f64;
-            let x = frac(fi * 0.618_034 + 0.13) * w;
-            let y = frac(fi * 0.414_214 + 0.07) * h * 0.85;
-            let a = 0.35 + 0.45 * (0.5 + 0.5 * (t * (0.8 + frac(fi * 0.37)) + fi).sin());
-            set(cr, white, a);
-            cr.arc(x, y, 0.8 + frac(fi * 0.73) * 0.9, 0.0, 2.0 * PI);
-            let _ = cr.fill();
+// The sky animation's clock: when it last moved and its frame number.
+thread_local! {
+    static LAST_TICK: Cell<(i64, u64)> = const { Cell::new((0, 0)) };
+}
+
+/// When the sky last moved (µs, monotonic) and its frame number: the tab bar's blur uses it to tell
+/// the sky's own frames from other changes under it.
+pub fn last_tick() -> (i64, u64) {
+    LAST_TICK.with(|t| t.get())
+}
+
+thread_local! {
+    /// The skies on screen (for [under]).
+    static SKIES: std::cell::RefCell<Vec<glib::WeakRef<SkyBg>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Whether a moving sky lies under `w` (within a blur's reach of it).
+pub fn under(w: &impl IsA<gtk::Widget>) -> bool {
+    let w = w.as_ref();
+    let area = gtk::graphene::Rect::new(-60.0, -60.0, w.width() as f32 + 120.0, w.height() as f32 + 120.0);
+    SKIES.with(|s| {
+        s.borrow_mut().retain(|x| x.upgrade().is_some());
+        s.borrow().iter().filter_map(|x| x.upgrade()).any(|sky| sky.is_mapped() && sky.compute_bounds(w).and_then(|b| b.intersection(&area)).is_some())
+    })
+}
+
+mod imp {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    pub struct SkyBg {
+        pub cond: Cell<Cond>,
+        pub day: Cell<bool>,
+        pub animate: Cell<bool>,
+        pub t: Cell<f64>,
+        pub frame: Cell<u64>,
+        pub timer: RefCell<Option<glib::SourceId>>,
+        /// Clouds and the rain drop as textures, for a scale factor.
+        pub layers: RefCell<Option<super::Layers>>,
+        /// Widgets that move with the sky (redrawn on its frames).
+        pub also: RefCell<Vec<glib::WeakRef<gtk::Widget>>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for SkyBg {
+        const NAME: &'static str = "SkySkyBg";
+        type Type = super::SkyBg;
+        type ParentType = gtk::Widget;
+    }
+
+    impl ObjectImpl for SkyBg {}
+
+    impl WidgetImpl for SkyBg {
+        fn snapshot(&self, s: &gtk::Snapshot) {
+            self.obj().paint_nodes(s);
+        }
+        // The timer runs only while the sky is mapped: no wake-ups on other tabs, on pushed pages or
+        // with the window closed.
+        fn map(&self) {
+            self.parent_map();
+            self.obj().start();
+        }
+        fn unmap(&self) {
+            if let Some(id) = self.timer.take() {
+                id.remove();
+            }
+            self.parent_unmap();
+        }
+        fn unrealize(&self) {
+            self.layers.replace(None);
+            self.parent_unrealize();
         }
     }
-    // Clear day: the sun's glow in the corner.
-    if day && matches!(cond, Cond::Clear | Cond::MostlyClear) {
-        let (cx, cy) = (w * 0.82, h * 0.18);
-        let r = h * 0.9 * (1.0 + 0.03 * (t * 0.8).sin());
-        let rg = gtk::cairo::RadialGradient::new(cx, cy, 0.0, cx, cy, r);
-        rg.add_color_stop_rgba(0.0, 1.0, 0.92, 0.6, 0.55);
-        rg.add_color_stop_rgba(1.0, 1.0, 0.92, 0.6, 0.0);
-        let _ = cr.set_source(&rg);
-        let _ = cr.paint();
+}
+
+glib::wrapper! {
+    pub struct SkyBg(ObjectSubclass<imp::SkyBg>) @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+/// The textures of a sky at one scale factor.
+pub struct Layers {
+    scale: i32,
+    /// Per cloud: texture, and its box around the cloud's middle (x, y, w, h).
+    clouds: Vec<(gtk::gdk::Texture, gtk::graphene::Rect)>,
+    drop: Option<(gtk::gdk::Texture, gtk::graphene::Rect)>,
+}
+
+/// Draws `w`×`h` (logical px) with cairo at `scale` into a texture; `ox`, `oy`: where (0, 0) of the
+/// drawing is in it.
+fn texture(w: f64, h: f64, scale: i32, draw: impl FnOnce(&Context)) -> Option<gtk::gdk::Texture> {
+    let s = scale.max(1) as f64;
+    let (pw, ph) = ((w * s).ceil().max(1.0) as i32, (h * s).ceil().max(1.0) as i32);
+    let mut surf = gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, pw, ph).ok()?;
+    {
+        let cr = Context::new(&surf).ok()?;
+        cr.scale(s, s);
+        draw(&cr);
     }
-    // Clouds drifting by.
-    let n_clouds = match cond {
+    surf.flush();
+    let stride = surf.stride() as usize;
+    let data = surf.data().ok()?.to_vec();
+    Some(gtk::gdk::MemoryTexture::new(pw, ph, gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied, &glib::Bytes::from_owned(data), stride).upcast())
+}
+
+/// How many clouds drift over the sky.
+fn n_clouds(cond: Cond) -> usize {
+    match cond {
         Cond::Clear => 0,
         Cond::MostlyClear => 1,
         Cond::PartlyCloudy => 3,
         Cond::Fog => 0,
         _ => 5,
-    };
-    for i in 0..n_clouds {
-        let fi = i as f64;
-        let speed = 6.0 + frac(fi * 0.53) * 8.0;
-        let span = w + 260.0;
-        let x = frac(fi * 0.31 + t * speed / span) * span - 130.0;
-        let y = h * (0.12 + 0.5 * frac(fi * 0.47 + 0.1));
-        let a = if day { 0.22 } else { 0.10 } + 0.08 * frac(fi * 0.71);
-        cloud(cr, x, y, 120.0 + 70.0 * frac(fi * 0.29), white, a);
     }
-    if cond == Cond::Fog {
-        for i in 0..5 {
-            let fi = i as f64;
-            let y = h * (0.25 + 0.15 * fi);
-            let x = (t * (4.0 + fi * 2.0) + fi * 40.0) % 80.0 - 40.0;
-            set(cr, white, 0.10);
-            cr.rectangle(x - 40.0, y, w + 120.0, 14.0 + 6.0 * frac(fi * 0.3));
-            let _ = cr.fill();
+}
+
+fn cloud_width(i: usize) -> f64 {
+    120.0 + 70.0 * frac(i as f64 * 0.29)
+}
+
+impl SkyBg {
+    /// `w` moves with the sky: redrawn on the sky's frames.
+    pub fn add_mover(&self, w: &impl IsA<gtk::Widget>) {
+        self.imp().also.borrow_mut().push(w.as_ref().downgrade());
+    }
+
+    fn start(&self) {
+        let imp = self.imp();
+        if !imp.animate.get() || imp.timer.borrow().is_some() {
+            return;
         }
+        let cond = imp.cond.get();
+        // Rain, snow and lightning move fast and get 20 frames a second; drifting clouds, twinkling
+        // stars and the sun's glow look the same at 10.
+        let fast = cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail);
+        let start = glib::monotonic_time() - (imp.t.get() * 1_000_000.0) as i64;
+        let weak = self.downgrade();
+        let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 50 } else { 100 }), move || {
+            let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
+            let imp = d.imp();
+            let now = glib::monotonic_time();
+            imp.t.set((now - start) as f64 / 1_000_000.0);
+            // Scrolled out of sight: nothing to draw.
+            if !d.on_screen() {
+                return glib::ControlFlow::Continue;
+            }
+            let n = imp.frame.get() + 1;
+            imp.frame.set(n);
+            LAST_TICK.with(|t| t.set((now, n)));
+            d.queue_draw();
+            imp.also.borrow_mut().retain(|w| match w.upgrade() {
+                Some(w) => {
+                    w.queue_draw();
+                    true
+                }
+                None => false,
+            });
+            glib::ControlFlow::Continue
+        });
+        imp.timer.replace(Some(id));
     }
-    // Rain or snow.
-    let (rainy, snowy) = (cond.is_wet() && !cond.is_snowy(), cond.is_snowy());
-    if rainy {
-        let n = match cond {
-            Cond::HeavyRain | Cond::Thunder | Cond::Hail => 70,
-            Cond::Rain | Cond::FreezingRain => 50,
-            _ => 28,
+
+    /// Seconds since the animation started (for what moves with it).
+    pub fn time(&self) -> f64 {
+        self.imp().t.get()
+    }
+
+    /// Some of it is inside the window (not scrolled out of sight).
+    fn on_screen(&self) -> bool {
+        let Some(root) = self.root() else { return false };
+        let Some(b) = self.compute_bounds(&root) else { return false };
+        let (rw, rh) = (root.width() as f32, root.height() as f32);
+        b.x() < rw && b.y() < rh && b.x() + b.width() > 0.0 && b.y() + b.height() > 0.0
+    }
+
+    fn layers(&self) -> std::cell::Ref<'_, Option<Layers>> {
+        let imp = self.imp();
+        let scale = self.scale_factor();
+        if imp.layers.borrow().as_ref().is_none_or(|l| l.scale != scale) {
+            let cond = imp.cond.get();
+            let white = (1.0, 1.0, 1.0);
+            let clouds = (0..n_clouds(cond))
+                .filter_map(|i| {
+                    // cloud() reaches 1.95 r left, 2.05 r right, 1.5 r up and 1.1 r down of its middle.
+                    let w = cloud_width(i);
+                    let r = w / 4.0;
+                    let rect = gtk::graphene::Rect::new((-2.0 * r - 1.0) as f32, (-1.55 * r - 1.0) as f32, (4.1 * r + 2.0) as f32, (2.7 * r + 2.0) as f32);
+                    let tex = texture(rect.width() as f64, rect.height() as f64, scale, |cr| cloud(cr, -rect.x() as f64, -rect.y() as f64, w, white, 1.0))?;
+                    Some((tex, rect))
+                })
+                .collect();
+            let drop = (cond.is_wet() && !cond.is_snowy())
+                .then(|| {
+                    let rect = gtk::graphene::Rect::new(-4.0, -1.0, 6.0, 14.0);
+                    let tex = texture(6.0, 14.0, scale, |cr| {
+                        cr.set_line_width(1.4);
+                        cr.set_line_cap(gtk::cairo::LineCap::Round);
+                        set(cr, (0.75, 0.85, 1.0), 0.45);
+                        cr.move_to(4.0, 1.0);
+                        cr.line_to(1.0, 13.0);
+                        let _ = cr.stroke();
+                    })?;
+                    Some((tex, rect))
+                })
+                .flatten();
+            imp.layers.replace(Some(Layers { scale, clouds, drop }));
+        }
+        imp.layers.borrow()
+    }
+
+    fn paint_nodes(&self, s: &gtk::Snapshot) {
+        use gtk::gdk::RGBA;
+        use gtk::graphene::{Point, Rect};
+        use gtk::gsk::{ColorStop, RoundedRect};
+        let imp = self.imp();
+        let (cond, day, t) = (imp.cond.get(), imp.day.get(), imp.t.get());
+        let (w, h) = (self.width() as f64, self.height() as f64);
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let rgba = |c: C, a: f64| RGBA::new(c.0 as f32, c.1 as f32, c.2 as f32, a as f32);
+        let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+        let (top, bottom) = gradient(cond, day);
+        s.append_linear_gradient(&all, &Point::new(0.0, 0.0), &Point::new(0.0, h as f32), &[ColorStop::new(0.0, rgba(top, 1.0)), ColorStop::new(1.0, rgba(bottom, 1.0))]);
+        let white = (1.0, 1.0, 1.0);
+        let dot = |x: f64, y: f64, r: f64, c: RGBA| {
+            let b = Rect::new((x - r) as f32, (y - r) as f32, (2.0 * r) as f32, (2.0 * r) as f32);
+            s.push_rounded_clip(&RoundedRect::from_rect(b, r as f32));
+            s.append_color(&c, &b);
+            s.pop();
         };
-        cr.set_line_width(1.4);
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
-        set(cr, (0.75, 0.85, 1.0), 0.45);
-        for i in 0..n {
+        // Clear night: stars.
+        if !day && matches!(cond, Cond::Clear | Cond::MostlyClear | Cond::PartlyCloudy) {
+            for i in 0..40 {
+                let fi = i as f64;
+                let x = frac(fi * 0.618_034 + 0.13) * w;
+                let y = frac(fi * 0.414_214 + 0.07) * h * 0.85;
+                let a = 0.35 + 0.45 * (0.5 + 0.5 * (t * (0.8 + frac(fi * 0.37)) + fi).sin());
+                dot(x, y, 0.8 + frac(fi * 0.73) * 0.9, rgba(white, a));
+            }
+        }
+        // Clear day: the sun's glow in the corner.
+        if day && matches!(cond, Cond::Clear | Cond::MostlyClear) {
+            let (cx, cy) = (w * 0.82, h * 0.18);
+            let r = (h * 0.9 * (1.0 + 0.03 * (t * 0.8).sin())) as f32;
+            let glow = RGBA::new(1.0, 0.92, 0.6, 0.55);
+            s.append_radial_gradient(&all, &Point::new(cx as f32, cy as f32), r, r, 0.0, 1.0, &[ColorStop::new(0.0, glow), ColorStop::new(1.0, RGBA::new(1.0, 0.92, 0.6, 0.0))]);
+        }
+        let layers = self.layers();
+        let Some(layers) = layers.as_ref() else { return };
+        // Clouds drifting by.
+        for (i, (tex, rect)) in layers.clouds.iter().enumerate() {
             let fi = i as f64;
-            let x = frac(fi * 0.618_034) * (w + 40.0) - 20.0;
-            let y = frac(fi * 0.271 + t * (0.9 + frac(fi * 0.37) * 0.5)) * (h + 30.0) - 15.0;
-            cr.move_to(x, y);
-            cr.line_to(x - 3.0, y + 12.0);
+            let speed = 6.0 + frac(fi * 0.53) * 8.0;
+            let span = w + 260.0;
+            let x = frac(fi * 0.31 + t * speed / span) * span - 130.0;
+            let y = h * (0.12 + 0.5 * frac(fi * 0.47 + 0.1));
+            let a = if day { 0.22 } else { 0.10 } + 0.08 * frac(fi * 0.71);
+            s.push_opacity(a);
+            s.append_texture(tex, &Rect::new(x as f32 + rect.x(), y as f32 + rect.y(), rect.width(), rect.height()));
+            s.pop();
         }
-        let _ = cr.stroke();
-    }
-    if snowy {
-        let n = if cond == Cond::HeavySnow { 60 } else { 40 };
-        for i in 0..n {
-            let fi = i as f64;
-            let y = frac(fi * 0.271 + t * (0.08 + frac(fi * 0.37) * 0.07)) * (h + 10.0) - 5.0;
-            let x = frac(fi * 0.618_034) * w + 8.0 * (t * 0.8 + fi).sin();
-            set(cr, white, 0.75);
-            cr.arc(x, y, 1.4 + frac(fi * 0.53) * 1.6, 0.0, 2.0 * PI);
-            let _ = cr.fill();
+        if cond == Cond::Fog {
+            for i in 0..5 {
+                let fi = i as f64;
+                let y = h * (0.25 + 0.15 * fi);
+                let x = (t * (4.0 + fi * 2.0) + fi * 40.0) % 80.0 - 40.0;
+                s.append_color(&rgba(white, 0.10), &Rect::new((x - 40.0) as f32, y as f32, (w + 120.0) as f32, (14.0 + 6.0 * frac(fi * 0.3)) as f32));
+            }
+        }
+        // Rain or snow.
+        if let Some((tex, rect)) = &layers.drop {
+            let n = match cond {
+                Cond::HeavyRain | Cond::Thunder | Cond::Hail => 70,
+                Cond::Rain | Cond::FreezingRain => 50,
+                _ => 28,
+            };
+            for i in 0..n {
+                let fi = i as f64;
+                let x = frac(fi * 0.618_034) * (w + 40.0) - 20.0;
+                let y = frac(fi * 0.271 + t * (0.9 + frac(fi * 0.37) * 0.5)) * (h + 30.0) - 15.0;
+                s.append_texture(tex, &Rect::new(x as f32 + rect.x(), y as f32 + rect.y(), rect.width(), rect.height()));
+            }
+        }
+        if cond.is_snowy() {
+            let n = if cond == Cond::HeavySnow { 60 } else { 40 };
+            for i in 0..n {
+                let fi = i as f64;
+                let y = frac(fi * 0.271 + t * (0.08 + frac(fi * 0.37) * 0.07)) * (h + 10.0) - 5.0;
+                let x = frac(fi * 0.618_034) * w + 8.0 * (t * 0.8 + fi).sin();
+                dot(x, y, 1.4 + frac(fi * 0.53) * 1.6, rgba(white, 0.75));
+            }
+        }
+        // Lightning: a short flash every few seconds.
+        if matches!(cond, Cond::Thunder | Cond::Hail) {
+            let p = frac(t / 6.5);
+            if p < 0.04 || (0.07..0.09).contains(&p) {
+                s.append_color(&rgba(white, 0.28), &all);
+            }
         }
     }
-    // Lightning: a short flash every few seconds.
-    if matches!(cond, Cond::Thunder | Cond::Hail) {
-        let p = frac(t / 6.5);
-        if p < 0.04 || (0.07..0.09).contains(&p) {
-            set(cr, white, 0.28);
-            let _ = cr.paint();
+}
+
+
+/// Where the sun or moon of the condition art sits in a square of side `s`: centre and whether it's
+/// the small one (next to a cloud).
+fn body_at(cond: Cond, s: f64) -> (f64, f64, bool) {
+    let small = cond != Cond::Clear;
+    let c = s * if small { 0.36 } else { 0.5 };
+    (c, c, small)
+}
+
+/// The hero's big condition art. With animations on, a sun turns slowly with the sky's clock: the art
+/// is two textures (the sun or moon, and the clouds and rain over it), the sun's only turned.
+pub fn hero_art(cond: Cond, day: bool, size: i32, clock: Option<&SkyBg>) -> HeroArt {
+    let a: HeroArt = glib::Object::new();
+    a.set_size_request(size, size);
+    a.set_valign(gtk::Align::Start);
+    a.update_property(&[gtk::accessible::Property::Label(cond.name())]);
+    let imp = a.imp();
+    imp.cond.set(cond);
+    imp.day.set(day);
+    let has_sun = day && matches!(cond, Cond::Clear | Cond::MostlyClear | Cond::PartlyCloudy | Cond::Showers | Cond::SnowShowers);
+    if let Some(c) = clock.filter(|_| has_sun) {
+        c.add_mover(&a);
+        imp.clock.set(Some(c));
+    }
+    a
+}
+
+/// The hero art's textures: scale, side, the sun or moon, the rest.
+type ArtTextures = (i32, i32, Option<gtk::gdk::Texture>, Option<gtk::gdk::Texture>);
+
+mod hero_imp {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    pub struct HeroArt {
+        pub cond: Cell<Cond>,
+        pub day: Cell<bool>,
+        pub clock: glib::WeakRef<super::SkyBg>,
+        pub tex: RefCell<Option<super::ArtTextures>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for HeroArt {
+        const NAME: &'static str = "SkyHeroArt";
+        type Type = super::HeroArt;
+        type ParentType = gtk::Widget;
+    }
+
+    impl ObjectImpl for HeroArt {}
+
+    impl WidgetImpl for HeroArt {
+        fn snapshot(&self, sn: &gtk::Snapshot) {
+            let obj = self.obj();
+            let side = obj.width().min(obj.height());
+            if side <= 0 {
+                return;
+            }
+            let scale = obj.scale_factor();
+            let (cond, day) = (self.cond.get(), self.day.get());
+            if self.tex.borrow().as_ref().is_none_or(|t| t.0 != scale || t.1 != side) {
+                let s = side as f64;
+                let has_body = matches!(cond, Cond::Clear | Cond::MostlyClear | Cond::PartlyCloudy | Cond::Showers | Cond::SnowShowers);
+                let body = has_body.then(|| texture(s, s, scale, |cr| {
+                    let (cx, cy, small) = body_at(cond, s);
+                    if day {
+                        sun(cr, cx, cy, s * if small { 0.16 } else { 0.22 }, 0.0);
+                    } else {
+                        moon_icon(cr, if small { s * 0.38 } else { cx }, cy, s * if small { 0.17 } else { 0.24 });
+                    }
+                })).flatten();
+                let rest = texture(s, s, scale, |cr| art_in(cr, cond, day, 0.0, 0.0, s, 0.0, false, false));
+                self.tex.replace(Some((scale, side, body, rest)));
+            }
+            let tex = self.tex.borrow();
+            let Some((_, _, body, rest)) = tex.as_ref() else { return };
+            let s = side as f32;
+            let r = gtk::graphene::Rect::new(0.0, 0.0, s, s);
+            if let Some(b) = body {
+                let spin = self.clock.upgrade().map_or(0.0, |c| c.time() * 0.1);
+                if spin != 0.0 {
+                    let (cx, cy, _) = body_at(cond, side as f64);
+                    sn.save();
+                    sn.translate(&gtk::graphene::Point::new(cx as f32, cy as f32));
+                    sn.rotate((spin.to_degrees() % 360.0) as f32);
+                    sn.translate(&gtk::graphene::Point::new(-cx as f32, -cy as f32));
+                    sn.append_texture(b, &r);
+                    sn.restore();
+                } else {
+                    sn.append_texture(b, &r);
+                }
+            }
+            if let Some(rest) = rest {
+                sn.append_texture(rest, &r);
+            }
+        }
+        fn unrealize(&self) {
+            self.tex.replace(None);
+            self.parent_unrealize();
         }
     }
+}
+
+glib::wrapper! {
+    pub struct HeroArt(ObjectSubclass<hero_imp::HeroArt>) @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }

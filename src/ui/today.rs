@@ -62,9 +62,15 @@ pub fn weather_tab(win: &Window, render: impl Fn(&Window, &gtk::Box) + 'static) 
     weather::watch(&body, move |_| r(false));
     let r = redo.clone();
     prefs::watch(&body, move |_| r(false));
-    // The theme's colours are drawn into the charts.
-    let r = redo.clone();
-    adw::StyleManager::default().connect_dark_notify(move |_| r(true));
+    // The theme's colours are drawn into the charts. (The style manager outlives the tab: it only
+    // reaches the tab through a slot emptied when the tab closes.)
+    let slot = widgets::release_when_closed(body.upcast_ref(), Rc::new(redo.clone()) as Rc<dyn Fn(bool)>);
+    adw::StyleManager::default().connect_dark_notify(move |_| {
+        let r = slot.borrow().clone();
+        if let Some(r) = r {
+            r(true);
+        }
+    });
     outer.upcast()
 }
 
@@ -219,7 +225,7 @@ fn hero(fc: &Forecast, now: i64) -> gtk::Widget {
     left.append(&gtk::Label::builder().label(units::temp(c.temp)).xalign(0.0).css_classes(["hero-temp"]).build());
     left.append(&gtk::Label::builder().label(c.cond.name()).xalign(0.0).wrap(true).css_classes(["hero-cond"]).build());
     top.append(&left);
-    let art = hero_art(c.cond, c.day);
+    let art = sky::hero_art(c.cond, c.day, 104, Some(&bg));
     top.append(&art);
     content.append(&top);
     let spacer = gtk::Box::builder().vexpand(true).build();
@@ -244,43 +250,6 @@ fn hero(fc: &Forecast, now: i64) -> gtk::Widget {
     frame.upcast()
 }
 
-/// The big condition art; the sun turns slowly when animations are on.
-fn hero_art(cond: crate::model::Cond, day: bool) -> gtk::DrawingArea {
-    let d = gtk::DrawingArea::builder().content_width(104).content_height(104).valign(gtk::Align::Start).build();
-    let spin = Rc::new(std::cell::Cell::new(0.0f64));
-    {
-        let spin = spin.clone();
-        d.set_draw_func(move |_, cr, w, h| {
-            let s = w.min(h) as f64;
-            sky::art(cr, cond, day, 0.0, 0.0, s, spin.get());
-        });
-    }
-    let sunny = day && matches!(cond, crate::model::Cond::Clear | crate::model::Cond::MostlyClear | crate::model::Cond::PartlyCloudy | crate::model::Cond::Showers | crate::model::Cond::SnowShowers);
-    if sunny && prefs::load().animations {
-        // The sun turns only while it's on screen: no wake-ups on other tabs or with the window closed.
-        let timer: Rc<RefCell<Option<gtk::glib::SourceId>>> = Rc::default();
-        let tm = timer.clone();
-        d.connect_map(move |d| {
-            if tm.borrow().is_some() {
-                return;
-            }
-            let (weak, spin) = (d.downgrade(), spin.clone());
-            let id = gtk::glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
-                let Some(d) = weak.upgrade() else { return gtk::glib::ControlFlow::Break };
-                spin.set(spin.get() + 0.01);
-                d.queue_draw();
-                gtk::glib::ControlFlow::Continue
-            });
-            tm.replace(Some(id));
-        });
-        d.connect_unmap(move |_| {
-            if let Some(id) = timer.borrow_mut().take() {
-                id.remove();
-            }
-        });
-    }
-    d
-}
 
 fn nowcast(fc: &Forecast, now: i64, zone: &Zone) -> gtk::Widget {
     let mins: Vec<crate::model::Minute> = fc.minutely.iter().filter(|m| m.time + 900 > now).take(8).cloned().collect();
@@ -382,7 +351,8 @@ pub fn tile(icon: &str, title: &str, value: &str, sub: &str, extra: Option<gtk::
     }
     b.append(&vrow);
     if !sub.is_empty() {
-        b.append(&gtk::Label::builder().label(sub).xalign(0.0).wrap(true).css_classes(["tile-sub"]).build());
+        // Long words ("Wahrscheinlichkeit" at large text) break instead of widening the tile.
+        b.append(&gtk::Label::builder().label(sub).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["tile-sub"]).build());
     }
     let c = widgets::card(&b, true);
     c.set_hexpand(true);

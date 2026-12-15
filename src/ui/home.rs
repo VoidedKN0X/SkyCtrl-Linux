@@ -223,6 +223,26 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     overlay.set_child(Some(&stack));
     // It floats over the page with the page blurred behind it (blurbar.rs, Android's 30 dp bar blur).
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
+    // The animated sky on Today changes the page ten times a second; blurring the strip under the bar
+    // again for each of its frames cost more than the sky itself. A change that comes right after a sky
+    // frame (the first one for that frame) is the sky's: the bar keeps its blurred strip (v5 tracker,
+    // "content at rest"), unless the sky itself is under the bar, then it's blurred again twice a
+    // second. Every other change (scrolling, loading, another tab) is blurred again at once.
+    {
+        let (bw, seen) = (bar_blur.downgrade(), std::rc::Rc::new(std::cell::Cell::new(0u64)));
+        bar_blur.set_tracker(move || {
+            let (at, frame) = crate::ui::sky::last_tick();
+            if frame == seen.get() || gtk::glib::monotonic_time() - at > 50_000 {
+                return None;
+            }
+            seen.set(frame);
+            let b = bw.upgrade()?;
+            if frame % 5 == 0 && crate::ui::sky::under(&b) {
+                return None;
+            }
+            Some((0.0, 0.0, 0))
+        });
+    }
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
@@ -301,5 +321,15 @@ pub fn after_start(win: &Window) {
             let w = win.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(300 + 6000 * i as u64), move || crate::ui::open_target(&w, &target));
         }
+    }
+    // SKYCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        let mut steps: Vec<crate::ui::soak::Step> = vec![];
+        for t in ["today", "hourly", "daily", "places", "settings", "you", "air", "alerts", "day/2", "search", "refresh", "today"] {
+            let w = win.clone();
+            steps.push((t, std::rc::Rc::new(move || crate::ui::open_target(&w, t))));
+        }
+        crate::ui::soak::start(win.widget(), "SKYCTRL_TEST_SOAK", "SKYCTRL_TEST_FONT", steps);
     }
 }

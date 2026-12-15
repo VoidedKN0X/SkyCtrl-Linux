@@ -56,6 +56,8 @@ impl Window {
                 crate::ui::lock::on_background();
             }
         });
+        // Closed screens are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
         let this = Self(Rc::new(Inner { win, nav, toasts, tabs: RefCell::new(None), root: RefCell::new(String::new()) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this
@@ -122,7 +124,12 @@ impl Window {
             "locked" => adw::NavigationPage::builder().title("SkyCtrl").tag("locked").child(&gtk::Box::new(gtk::Orientation::Vertical, 0)).build(),
             _ => crate::ui::home::page(self),
         };
+        // The screens it replaces are freed (release.rs), like closed ones.
+        let old: Vec<gtk::Widget> = self.0.nav.navigation_stack().iter::<gtk::Widget>().flatten().collect();
         self.0.nav.replace(&[page]);
+        for p in old {
+            crate::ui::release::removed(&p);
+        }
         if want == "home" {
             crate::ui::home::after_start(self);
         }
