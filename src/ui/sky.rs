@@ -233,15 +233,15 @@ fn art_in(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64
     }
 }
 
-/// A small drawn weather icon.
-pub fn icon(cond: Cond, day: bool, size: i32) -> gtk::DrawingArea {
+/// A small drawn weather icon (kept as a texture: lists of them scroll without drawing them again).
+pub fn icon(cond: Cond, day: bool, size: i32) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().content_width(size).content_height(size).valign(gtk::Align::Center).halign(gtk::Align::Center).build();
     d.update_property(&[gtk::accessible::Property::Label(cond.name())]);
     d.set_draw_func(move |_, cr, w, h| {
         let s = w.min(h) as f64;
         art_on_card(cr, cond, day, (w as f64 - s) / 2.0, (h as f64 - s) / 2.0, s);
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 /// The sky's two colours (top, bottom) for a condition, day or night.

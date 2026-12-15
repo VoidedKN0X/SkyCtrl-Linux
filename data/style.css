@@ -153,3 +153,5 @@ button.place-switch { padding: 2px 8px; min-height: 0; border-radius: 14px; }
 .place-name { font-weight: 600; font-size: 12pt; }
 .place-temp { font-size: 19.5pt; font-weight: 600; letter-spacing: -0.03em; font-feature-settings: "tnum"; margin-right: 4px; }
 list.flat-list { background: none; border-radius: 0; }
+/* Toasts over the floating tab bar's height while the tabs show. */
+toastoverlay.above-bar > toast { margin-bottom: 84px; }

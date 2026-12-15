@@ -357,7 +357,7 @@ pub fn arrow(cr: &Context, x: f64, y: f64, r: f64, from_deg: f64, c: C) {
 }
 
 /// A drawn wind arrow (compass needle) of `size` pixels.
-pub fn wind_arrow(from_deg: f64, size: i32) -> gtk::DrawingArea {
+pub fn wind_arrow(from_deg: f64, size: i32) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().content_width(size).content_height(size).valign(gtk::Align::Center).build();
     d.set_draw_func(move |w, cr, width, height| {
         let ink = fg(w);
@@ -369,11 +369,11 @@ pub fn wind_arrow(from_deg: f64, size: i32) -> gtk::DrawingArea {
         let _ = cr.stroke();
         arrow(cr, cx, cy, r * 0.75, from_deg, accent());
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 /// The next two hours' rain: one bar per 15 minutes.
-pub fn nowcast(minutes: Vec<Minute>, zone: Zone) -> gtk::DrawingArea {
+pub fn nowcast(minutes: Vec<Minute>, zone: Zone) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().hexpand(true).content_height(96).build();
     crate::theme::redraw_on_change(&d);
     d.set_draw_func(move |w, cr, width, h| {
@@ -399,11 +399,11 @@ pub fn nowcast(minutes: Vec<Minute>, zone: Zone) -> gtk::DrawingArea {
             }
         }
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 /// The temperature range bar of a day: its low to high, on the scale of the whole list.
-pub fn range_bar(lo: f64, hi: f64, all_lo: f64, all_hi: f64, now: Option<f64>) -> gtk::DrawingArea {
+pub fn range_bar(lo: f64, hi: f64, all_lo: f64, all_hi: f64, now: Option<f64>) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().hexpand(true).content_height(8).valign(gtk::Align::Center).build();
     d.set_draw_func(move |w, cr, width, h| {
         let ink = fg(w);
@@ -435,7 +435,7 @@ pub fn range_bar(lo: f64, hi: f64, all_lo: f64, all_hi: f64, now: Option<f64>) -
             let _ = cr.fill();
         }
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 fn pill(cr: &Context, x: f64, y: f64, w: f64, _h: f64, r: f64) {
@@ -446,7 +446,7 @@ fn pill(cr: &Context, x: f64, y: f64, w: f64, _h: f64, r: f64) {
 }
 
 /// A level bar (AQI, UV, pollen): `frac` filled in `colour`.
-pub fn level_bar(frac: f64, colour: C) -> gtk::DrawingArea {
+pub fn level_bar(frac: f64, colour: C) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().hexpand(true).content_height(6).valign(gtk::Align::Center).build();
     d.set_draw_func(move |w, cr, width, h| {
         let ink = fg(w);
@@ -458,11 +458,11 @@ pub fn level_bar(frac: f64, colour: C) -> gtk::DrawingArea {
         pill(cr, 0.0, 0.0, (width * frac.clamp(0.0, 1.0)).max(h), h, h / 2.0);
         let _ = cr.fill();
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 /// The sun's path over the day, with where it is now.
-pub fn sun_arc(rise: i64, set_t: i64, now: i64) -> gtk::DrawingArea {
+pub fn sun_arc(rise: i64, set_t: i64, now: i64) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().hexpand(true).content_height(92).build();
     crate::theme::redraw_on_change(&d);
     d.set_draw_func(move |w, cr, width, h| {
@@ -512,18 +512,18 @@ pub fn sun_arc(rise: i64, set_t: i64, now: i64) -> gtk::DrawingArea {
             let _ = cr.fill();
         }
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 /// The moon in its phase, as a small picture.
-pub fn moon(phase: f64, size: i32) -> gtk::DrawingArea {
+pub fn moon(phase: f64, size: i32) -> crate::ui::flat::Flat {
     let d = gtk::DrawingArea::builder().content_width(size).content_height(size).valign(gtk::Align::Center).build();
     d.set_draw_func(move |w, cr, width, height| {
         let ink = fg(w);
         let r = (width.min(height) as f64) / 2.0 - 1.0;
         crate::ui::sky::moon(cr, width as f64 / 2.0, height as f64 / 2.0, r, phase, (0.93, 0.92, 0.86), ink, 0.12);
     });
-    d
+    crate::ui::flat::Flat::new(&d)
 }
 
 /// The air quality index for the next hours (European AQI), bars coloured by band.
