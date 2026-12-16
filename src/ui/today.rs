@@ -224,20 +224,24 @@ fn hero(fc: &Forecast, now: i64) -> gtk::Widget {
     left.set_hexpand(true);
     left.append(&gtk::Label::builder().label(units::temp(c.temp)).xalign(0.0).css_classes(["hero-temp"]).build());
     left.append(&gtk::Label::builder().label(c.cond.name()).xalign(0.0).wrap(true).css_classes(["hero-cond"]).build());
-    top.append(&left);
+    // The texts lie over the moving sky and have a soft shadow: kept as textures (flat.rs), they
+    // aren't laid out and shadowed again for every frame of the sky, only blended over it.
+    top.append(&crate::ui::flat::Flat::new(&left));
     let art = sky::hero_art(c.cond, c.day, 104, Some(&bg));
     top.append(&art);
     content.append(&top);
     let spacer = gtk::Box::builder().vexpand(true).build();
     content.append(&spacer);
-    content.append(&gtk::Label::builder().label(f("Feels like {temp}", &[("temp", &units::temp(c.feels))])).xalign(0.0).css_classes(["hero-line"]).build());
+    let lines = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    lines.append(&gtk::Label::builder().label(f("Feels like {temp}", &[("temp", &units::temp(c.feels))])).xalign(0.0).css_classes(["hero-line"]).build());
     if let Some(d) = fc.today(now) {
         let mut s = f("High {max} · Low {min}", &[("max", &units::temp(d.max)), ("min", &units::temp(d.min))]);
         if let Some(p) = d.precip_prob.filter(|p| *p >= 10.0) {
             s.push_str(&format!(" · {} {}", t("Rain"), units::percent(p)));
         }
-        content.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).css_classes(["hero-line"]).build());
+        lines.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).css_classes(["hero-line"]).build());
     }
+    content.append(&crate::ui::flat::Flat::new(&lines));
     overlay.add_overlay(&content);
     let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
     frame.add_css_class("hero-sky");

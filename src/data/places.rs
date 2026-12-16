@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Your places: the ones you added from search, in your order, and "Current location" at the top
-//! while you let SkyCtrl use where you are. Kept in ~/.config/skyctrl/places.json (only readable by you).
+//! while you let SkyCtrl use where you are. Kept in ~/.config/skyctrl/places.json, encrypted at
+//! rest ([crate::data::sealed]) as on Android.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -74,24 +75,84 @@ pub struct Places {
     pub selected: String,
 }
 
+#[cfg(test)]
+thread_local! {
+    static TEST_FILE: RefCell<Option<std::path::PathBuf>> = const { RefCell::new(None) };
+}
+
 fn path() -> std::path::PathBuf {
+    #[cfg(test)]
+    if let Some(f) = TEST_FILE.with(|f| f.borrow().clone()) {
+        return f;
+    }
     crate::data::prefs::dir().join("places.json")
 }
 
 thread_local! {
     static CACHE: RefCell<Option<Places>> = const { RefCell::new(None) };
     static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+    /// Since when the file is sealed and the keyring can't be reached: nothing is written until
+    /// it opens (places added meanwhile stay in memory and join the list then).
+    static LOCKED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
 }
 
-pub fn read_file() -> Places {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+/// The file's places; None while it can't be opened.
+fn read_file() -> Option<Places> {
+    match crate::data::sealed::read(&path()) {
+        crate::data::sealed::Read::Data(b) => Some(serde_json::from_slice(&b).unwrap_or_default()),
+        crate::data::sealed::Read::Missing => Some(Places::default()),
+        crate::data::sealed::Read::Locked => None,
+    }
+}
+
+fn write_file(p: &Places) {
+    if let Ok(j) = serde_json::to_vec_pretty(p) {
+        let _ = crate::data::sealed::write(&path(), &j);
+    }
+}
+
+/// "Current location" always first; at most MAX_PLACES; the selection points at one of them.
+fn tidy(p: &mut Places) {
+    p.places.sort_by_key(|x| !x.is_here());
+    p.places.truncate(MAX_PLACES);
+    if !p.places.iter().any(|x| x.id == p.selected) {
+        p.selected = p.places.first().map(|x| x.id.clone()).unwrap_or_default();
+    }
 }
 
 pub fn get() -> Places {
-    if let Some(p) = CACHE.with(|c| c.borrow().clone()) {
+    let cached = CACHE.with(|c| c.borrow().clone());
+    if let Some(p) = cached {
+        // The keyring may answer by now: the saved places come back, with the ones added meanwhile.
+        if LOCKED.with(|l| l.get()).is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(30)) {
+            match read_file() {
+                Some(mut disk) => {
+                    LOCKED.with(|l| l.set(None));
+                    for x in &p.places {
+                        match disk.places.iter_mut().find(|d| d.id == x.id) {
+                            Some(d) => *d = x.clone(),
+                            None => disk.places.push(x.clone()),
+                        }
+                    }
+                    if !p.selected.is_empty() {
+                        disk.selected = p.selected.clone();
+                    }
+                    tidy(&mut disk);
+                    if !p.places.is_empty() {
+                        write_file(&disk);
+                    }
+                    CACHE.with(|c| c.replace(Some(disk.clone())));
+                    return disk;
+                }
+                None => LOCKED.with(|l| l.set(Some(std::time::Instant::now()))),
+            }
+        }
         return p;
     }
-    let p = read_file();
+    let p = read_file().unwrap_or_else(|| {
+        LOCKED.with(|l| l.set(Some(std::time::Instant::now())));
+        Places::default()
+    });
     CACHE.with(|c| c.replace(Some(p.clone())));
     p
 }
@@ -99,14 +160,9 @@ pub fn get() -> Places {
 pub fn update(f: impl FnOnce(&mut Places)) -> Places {
     let mut p = get();
     f(&mut p);
-    // "Current location" always first; at most MAX_PLACES; the selection points at one of them.
-    p.places.sort_by_key(|x| !x.is_here());
-    p.places.truncate(MAX_PLACES);
-    if !p.places.iter().any(|x| x.id == p.selected) {
-        p.selected = p.places.first().map(|x| x.id.clone()).unwrap_or_default();
-    }
-    if let Ok(j) = serde_json::to_vec_pretty(&p) {
-        crate::data::prefs::write_private(&path(), &j);
+    tidy(&mut p);
+    if LOCKED.with(|l| l.get()).is_none() {
+        write_file(&p);
     }
     CACHE.with(|c| c.replace(Some(p.clone())));
     let list: Vec<_> = WATCHERS.with(|w| {
@@ -237,4 +293,52 @@ pub fn distance_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let dl = (lon2 - lon1).to_radians();
     let a = (dp / 2.0).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.0).sin().powi(2);
     2.0 * r * a.sqrt().asin()
+}
+
+#[cfg(test)]
+mod sealed_tests {
+    use super::*;
+    use crate::data::sealed;
+
+    fn place(id: &str, name: &str) -> Place {
+        Place { id: id.into(), name: name.into(), lat: 51.0, lon: 4.0, ..Default::default() }
+    }
+
+    #[test]
+    fn sealed_on_disk_moved_from_plain_and_kept_while_locked() {
+        let d = std::env::temp_dir().join(format!("skyctrl-places-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        TEST_FILE.with(|f| f.replace(Some(d.join("places.json"))));
+        // Places from before encryption: read, and sealed in place.
+        std::fs::write(path(), br#"{"places":[{"id":"1","name":"Hometown","lat":51.05,"lon":3.72,"nickname":"Home"}],"selected":"1"}"#).unwrap();
+        let p = get();
+        assert_eq!((p.places.len(), p.selected.as_str(), p.places[0].title().as_str()), (1, "1", "Home"));
+        let disk = std::fs::read(path()).unwrap();
+        assert!(sealed::is_sealed(&disk));
+        assert!(!disk.windows(8).any(|w| w == b"Hometown"));
+        // Changes are written sealed and read back.
+        add(place("2", "Seaside"));
+        let disk = std::fs::read(path()).unwrap();
+        assert!(sealed::is_sealed(&disk) && !disk.windows(7).any(|w| w == b"Seaside"));
+        CACHE.with(|c| c.replace(None));
+        let p = get();
+        assert_eq!(p.places.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Hometown", "Seaside"]);
+        assert_eq!(p.selected, "2");
+        // The keyring can't be reached: the file stays as it is; a place added meanwhile is kept.
+        CACHE.with(|c| c.replace(None));
+        sealed::TEST_KEY.with(|k| k.set(None));
+        assert!(get().places.is_empty());
+        add(place("3", "Mountain"));
+        assert_eq!(std::fs::read(path()).unwrap(), disk);
+        // It answers again: the saved places are back, with the new one, and on disk.
+        sealed::TEST_KEY.with(|k| k.set(Some([7; 32])));
+        LOCKED.with(|l| l.set(Some(std::time::Instant::now() - std::time::Duration::from_secs(60))));
+        let p = get();
+        assert_eq!(p.places.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Hometown", "Seaside", "Mountain"]);
+        assert_eq!(p.selected, "3");
+        CACHE.with(|c| c.replace(None));
+        assert_eq!(get().places.len(), 3);
+        std::fs::remove_dir_all(&d).ok();
+    }
 }

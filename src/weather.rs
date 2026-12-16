@@ -40,8 +40,10 @@ fn file(id: &str) -> std::path::PathBuf {
     dir().join(format!("{safe}.json"))
 }
 
+/// The kept forecast, encrypted at rest ([crate::data::sealed]); none while it can't be opened.
 fn load_cached(id: &str) -> Option<Forecast> {
-    std::fs::read(file(id)).ok().and_then(|b| serde_json::from_slice::<Forecast>(&b).ok()).map(|mut f| {
+    let crate::data::sealed::Read::Data(b) = crate::data::sealed::read(&file(id)) else { return None };
+    serde_json::from_slice::<Forecast>(&b).ok().map(|mut f| {
         f.sanitize();
         f
     })
@@ -49,7 +51,8 @@ fn load_cached(id: &str) -> Option<Forecast> {
 
 fn save_cached(id: &str, f: &Forecast) {
     if let Ok(j) = serde_json::to_vec(f) {
-        prefs::write_private(&file(id), &j);
+        // A forecast can be fetched again, so this one does replace a file that can't be opened.
+        let _ = crate::data::sealed::write(&file(id), &j);
     }
 }
 
@@ -105,7 +108,7 @@ pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn(&str) + 'st
 
 /// Forgets a removed place's forecast.
 pub fn forget(id: &str) {
-    let _ = std::fs::remove_file(file(id));
+    crate::data::sealed::delete(&file(id));
     STATES.with(|m| m.borrow_mut().remove(id));
 }
 

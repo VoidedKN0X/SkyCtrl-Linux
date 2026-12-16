@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Keys kept in the keyring (gnome-keyring through org.freedesktop.secrets): the app lock's pepper
-//! and fingerprint keys. Items carry the app id, so a test instance (SKYCTRL_TEST=1) has its own.
+//! Keys kept in the keyring (gnome-keyring through org.freedesktop.secrets): the data key that
+//! seals your places and forecasts at rest, and the app lock's pepper and fingerprint keys. Items carry the app id, so a test instance (SKYCTRL_TEST=1) has its own.
 //! Each is 32 random bytes, made the first time and never replaced.
 
 use std::collections::HashMap;
@@ -12,6 +12,8 @@ use rand::RngCore;
 
 static CACHE: Mutex<Option<HashMap<&'static str, [u8; 32]>>> = Mutex::new(None);
 
+/// Seals your places, the kept forecasts and the background check's notes ([crate::data::sealed]).
+pub const DATA: &str = "data-key";
 pub const LOCK_PEPPER: &str = "lock-pepper";
 pub const LOCK_BIOMETRIC: &str = "lock-biometric";
 

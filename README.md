@@ -60,8 +60,11 @@ It is meant as a replacement for Breezy Weather on a Phosh phone, in the series'
   lock screen; and a morning forecast at the time you choose. Plain desktop notifications, no extra
   service.
 - **Animated backgrounds**: a lightweight moving sky per condition (clouds, rain, snow, fog, stars,
-  sun glow, lightning), drawn with cairo at 20 frames a second only while it's on screen and the app
-  is in front. Can be turned off (a still picture).
+  sun glow, lightning), drawn on the GPU at 10 frames a second (17 for rain and snow) only while it's
+  on screen and the app is in front. Can be turned off (a still picture).
+- **Encrypted on the phone**: your places, the kept forecasts and the background check's notes are
+  sealed with AES-256-GCM under a key in the keyring, as in the Android app (without a keyring they
+  are plain files only you can read).
 - **Series features**: app lock with its own PIN (PBKDF2, 600,000 rounds, peppered with a keyring
   secret) and optional fingerprint unlock through fprintd (PIN needed after a restart and every
   72 hours, growing waits after wrong PINs); theme System, Light, Dark or Pure black; "Colour from

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Weather drawn in code (no image files): the condition art (sun, moon, clouds, rain, snow,
 //! lightning) in any size, the moon in its phase, and the animated sky behind the current weather.
-//! The animation runs (20 frames a second for rain and snow, 10 for the rest) only while it's on screen; with
+//! The animation runs (17 frames a second for rain and snow, 10 for the rest) only while it's on screen; with
 //! "Animated backgrounds" off it's one still picture.
 
 use std::cell::Cell;
@@ -285,6 +285,13 @@ pub fn background(cond: Cond, day: bool) -> SkyBg {
 // The sky animation's clock: when it last moved and its frame number.
 thread_local! {
     static LAST_TICK: Cell<(i64, u64)> = const { Cell::new((0, 0)) };
+    /// The sky that last moved runs at 17 frames a second (rain, snow), not 10.
+    static FAST: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the sky that last moved runs at 17 frames a second (10 otherwise).
+pub fn fast() -> bool {
+    FAST.with(|f| f.get())
 }
 
 /// When the sky last moved (µs, monotonic) and its frame number: the tab bar's blur uses it to tell
@@ -414,12 +421,14 @@ impl SkyBg {
             return;
         }
         let cond = imp.cond.get();
-        // Rain, snow and lightning move fast and get 20 frames a second; drifting clouds, twinkling
-        // stars and the sun's glow look the same at 10.
+        // Rain, snow and lightning move fast and get 17 frames a second; drifting clouds, twinkling
+        // stars and the sun's glow look the same at 10. (Every frame is a whole frame of the window
+        // for GTK, about 5 ms of a small core on the phone, so the rate is what the animation costs:
+        // at 17 a second, rain stays under a tenth of a small core.)
         let fast = cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail);
         let start = glib::monotonic_time() - (imp.t.get() * 1_000_000.0) as i64;
         let weak = self.downgrade();
-        let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 50 } else { 100 }), move || {
+        let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 60 } else { 100 }), move || {
             let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
             let imp = d.imp();
             let now = glib::monotonic_time();
@@ -431,6 +440,7 @@ impl SkyBg {
             let n = imp.frame.get() + 1;
             imp.frame.set(n);
             LAST_TICK.with(|t| t.set((now, n)));
+            FAST.with(|f| f.set(fast));
             d.queue_draw();
             imp.also.borrow_mut().retain(|w| match w.upgrade() {
                 Some(w) => {

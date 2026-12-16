@@ -223,24 +223,24 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     overlay.set_child(Some(&stack));
     // It floats over the page with the page blurred behind it (blurbar.rs, Android's 30 dp bar blur).
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
-    // The animated sky on Today changes the page ten times a second; blurring the strip under the bar
-    // again for each of its frames cost more than the sky itself. A change that comes right after a sky
-    // frame (the first one for that frame) is the sky's: the bar keeps its blurred strip (v5 tracker,
-    // "content at rest"), unless the sky itself is under the bar, then it's blurred again twice a
-    // second. Every other change (scrolling, loading, another tab) is blurred again at once.
+    // The animated sky on Today changes the page 10 or 17 times a second, at the top of the page and
+    // away from the bar. Blurring the strip under the bar again for each of its frames, or even only
+    // drawing the bar again, cost as much as the sky itself. A change that comes right after a sky
+    // frame (the first one for that frame) is the sky's: the bar keeps its strip and isn't drawn
+    // again (blurbar's set_elsewhere), unless the sky itself is under the bar, then it's blurred
+    // again twice a second. Every other change (scrolling, loading, another tab) is blurred again at
+    // once.
     {
         let (bw, seen) = (bar_blur.downgrade(), std::rc::Rc::new(std::cell::Cell::new(0u64)));
-        bar_blur.set_tracker(move || {
+        bar_blur.set_elsewhere(move || {
             let (at, frame) = crate::ui::sky::last_tick();
             if frame == seen.get() || gtk::glib::monotonic_time() - at > 50_000 {
-                return None;
+                return false;
             }
             seen.set(frame);
-            let b = bw.upgrade()?;
-            if frame % 5 == 0 && crate::ui::sky::under(&b) {
-                return None;
-            }
-            Some((0.0, 0.0, 0))
+            let Some(b) = bw.upgrade() else { return false };
+            let every = if crate::ui::sky::fast() { 8 } else { 5 };
+            !(frame % every == 0 && crate::ui::sky::under(&b))
         });
     }
     bar_blur.set_halign(gtk::Align::Center);

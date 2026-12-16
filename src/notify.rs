@@ -51,13 +51,35 @@ fn state_path() -> std::path::PathBuf {
     prefs::dir().join("notify-state.json")
 }
 
+thread_local! {
+    /// The notes while their file can't be opened (sealed, and the keyring out of reach): kept in
+    /// memory so nothing is notified twice, and the file isn't written over.
+    static HELD_STATE: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+}
+
+/// The background check's notes, encrypted at rest ([crate::data::sealed]).
 fn load_state() -> NotifyState {
-    std::fs::read(state_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    use crate::data::sealed::Read;
+    match crate::data::sealed::read(&state_path()) {
+        Read::Data(b) => {
+            HELD_STATE.with(|h| h.replace(None));
+            serde_json::from_slice(&b).unwrap_or_default()
+        }
+        Read::Missing => {
+            HELD_STATE.with(|h| h.replace(None));
+            NotifyState::default()
+        }
+        Read::Locked => HELD_STATE.with(|h| serde_json::from_slice(h.borrow_mut().get_or_insert_with(Vec::new)).unwrap_or_default()),
+    }
 }
 
 fn save_state(s: &NotifyState) {
     if let Ok(j) = serde_json::to_vec_pretty(s) {
-        prefs::write_private(&state_path(), &j);
+        if HELD_STATE.with(|h| h.borrow().is_some()) {
+            HELD_STATE.with(|h| h.replace(Some(j)));
+        } else {
+            let _ = crate::data::sealed::write(&state_path(), &j);
+        }
     }
 }
 
