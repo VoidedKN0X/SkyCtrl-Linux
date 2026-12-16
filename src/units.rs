@@ -52,6 +52,12 @@ pub fn wind(kmh: f64) -> String {
     format!("{}\u{a0}{}", wind_value(kmh).round(), wind_unit().replace('/', "/\u{2060}"))
 }
 
+/// A formatted number with the decimal sign of the app's language: "0,4 mm" in Dutch, French and
+/// German, "0.4 mm" in English.
+pub fn local(s: String) -> String {
+    if matches!(crate::i18n::language(), "nl" | "fr" | "de") { s.replace('.', ",") } else { s }
+}
+
 pub fn precip_unit() -> &'static str {
     if p().precip_unit == "in" { "in" } else { "mm" }
 }
@@ -63,17 +69,17 @@ pub fn precip_value(mm: f64) -> f64 {
 /// "1.2 mm", "0.05 in".
 pub fn precip(mm: f64) -> String {
     if p().precip_unit == "in" {
-        format!("{:.2} in", mm / 25.4)
+        local(format!("{:.2} in", mm / 25.4))
     } else if mm >= 10.0 {
         format!("{:.0} mm", mm)
     } else {
-        format!("{:.1} mm", mm)
+        local(format!("{:.1} mm", mm))
     }
 }
 
 pub fn pressure(hpa: f64) -> String {
     match p().pressure_unit.as_str() {
-        "inhg" => format!("{:.2} inHg", hpa * 0.029_53),
+        "inhg" => local(format!("{:.2} inHg", hpa * 0.029_53)),
         "mmhg" => format!("{:.0} mmHg", hpa * 0.750_062),
         _ => format!("{:.0} hPa", hpa),
     }
@@ -82,10 +88,10 @@ pub fn pressure(hpa: f64) -> String {
 pub fn distance(m: f64) -> String {
     if p().distance_unit == "mi" {
         let mi = m / 1609.344;
-        if mi >= 10.0 { format!("{mi:.0} mi") } else { format!("{mi:.1} mi") }
+        if mi >= 10.0 { format!("{mi:.0} mi") } else { local(format!("{mi:.1} mi")) }
     } else {
         let km = m / 1000.0;
-        if km >= 10.0 { format!("{km:.0} km") } else { format!("{km:.1} km") }
+        if km >= 10.0 { format!("{km:.0} km") } else { local(format!("{km:.1} km")) }
     }
 }
 

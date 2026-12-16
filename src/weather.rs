@@ -35,9 +35,21 @@ fn dir() -> std::path::PathBuf {
     gtk::glib::user_cache_dir().join("skyctrl").join("forecasts")
 }
 
+/// The kept forecast's file. Its name is made with the data key, so the folder doesn't list the
+/// saved places by their ids; a file still named after the id (before 1.0.4) is renamed.
 fn file(id: &str) -> std::path::PathBuf {
     let safe: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    dir().join(format!("{safe}.json"))
+    let plain = dir().join(format!("{safe}.json"));
+    match crate::data::sealed::opaque_name(id) {
+        Some(name) => {
+            let hidden = dir().join(format!("{name}.json"));
+            if plain.exists() && std::fs::rename(&plain, &hidden).is_err() {
+                let _ = std::fs::remove_file(&plain);
+            }
+            hidden
+        }
+        None => plain,
+    }
 }
 
 /// The kept forecast, encrypted at rest ([crate::data::sealed]); none while it can't be opened.

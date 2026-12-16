@@ -158,7 +158,8 @@ pub fn ago_inline(at: i64) -> String {
     let s = ago(at);
     let mut c = s.chars();
     match c.next() {
-        Some(f) if f.is_uppercase() && c.clone().next().is_some_and(|n| n.is_lowercase()) => f.to_lowercase().chain(c).collect(),
+        // Not an abbreviation (two capitals); "À l'instant" has a space second.
+        Some(f) if f.is_uppercase() && c.clone().next().is_some_and(|n| !n.is_uppercase()) => f.to_lowercase().chain(c).collect(),
         _ => s,
     }
 }

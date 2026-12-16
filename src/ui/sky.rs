@@ -428,6 +428,8 @@ impl SkyBg {
         let fast = cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail);
         let start = glib::monotonic_time() - (imp.t.get() * 1_000_000.0) as i64;
         let weak = self.downgrade();
+        // (frame counter at the last tick, ticks in a row that asked for a frame and got none)
+        let stalled = Cell::new((-1i64, 0u32));
         let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 60 } else { 100 }), move || {
             let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
             let imp = d.imp();
@@ -435,7 +437,25 @@ impl SkyBg {
             imp.t.set((now - start) as f64 / 1_000_000.0);
             // Scrolled out of sight: nothing to draw.
             if !d.on_screen() {
+                stalled.set((-1, 0));
                 return glib::ControlFlow::Continue;
+            }
+            // Asked for frames and none came for half a second: the window is covered by another
+            // app or the screen is off. The timer stops (no wake-ups in the background) and starts
+            // again with the window's next frame.
+            if let Some(clock) = d.frame_clock() {
+                let counter = clock.frame_counter();
+                let (last, n) = stalled.get();
+                let n = if counter == last { n + 1 } else { 0 };
+                stalled.set((counter, n));
+                if n >= if fast { 8 } else { 5 } {
+                    imp.timer.take();
+                    d.add_tick_callback(|d, _| {
+                        d.start();
+                        glib::ControlFlow::Break
+                    });
+                    return glib::ControlFlow::Break;
+                }
             }
             let n = imp.frame.get() + 1;
             imp.frame.set(n);

@@ -139,6 +139,18 @@ pub fn delete(path: &Path) {
     }
 }
 
+/// A file name for `label` that says nothing about it to anyone without the data key (a place's
+/// id is its GeoNames number, which names the town): HMAC-SHA-256 of the label, 16 bytes in hex.
+/// None without a keyring, when files are plain anyway.
+pub fn opaque_name(label: &str) -> Option<String> {
+    use hmac::Mac;
+    let key = key()?;
+    let mut mac = <hmac::Hmac<sha2::Sha256> as Mac>::new_from_slice(&key).ok()?;
+    mac.update(b"skyctrl file name\0");
+    mac.update(label.as_bytes());
+    Some(mac.finalize().into_bytes()[..16].iter().map(|b| format!("{b:02x}")).collect())
+}
+
 // ---------- The data key ----------
 
 #[cfg(test)]
@@ -255,5 +267,19 @@ mod tests {
         delete(&p);
         assert!(std::fs::read_dir(&d).unwrap().next().is_none());
         std::fs::remove_dir_all(&d).ok();
+    }
+    #[test]
+    fn file_names_hide_what_they_are_for() {
+        TEST_KEY.with(|k| k.set(Some([7; 32])));
+        let a = opaque_name("g2797656").unwrap();
+        assert_eq!(a.len(), 32);
+        assert!(!a.contains("2797656"));
+        assert_eq!(a, opaque_name("g2797656").unwrap());
+        assert_ne!(a, opaque_name("g2800866").unwrap());
+        TEST_KEY.with(|k| k.set(Some([8; 32])));
+        assert_ne!(a, opaque_name("g2797656").unwrap());
+        TEST_KEY.with(|k| k.set(None));
+        assert!(opaque_name("g2797656").is_none());
+        TEST_KEY.with(|k| k.set(Some([7; 32])));
     }
 }

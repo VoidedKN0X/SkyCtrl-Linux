@@ -132,7 +132,8 @@ fn smooth_line(cr: &Context, pts: &[(f64, f64)]) {
 /// The hourly chart: one column of COL pixels per hour, sideways scrolling, for `kind`.
 pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea {
     let n = hours.len() as i32;
-    let height = 230;
+    // The plot, the hour labels, the rain chances and, on a line of its own, the unit.
+    let height = 242;
     let d = gtk::DrawingArea::builder().content_width((n * COL).max(COL)).content_height(height).build();
     d.update_property(&[gtk::accessible::Property::Label(kind.name())]);
     crate::theme::redraw_on_change(&d);
@@ -143,7 +144,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
         let col = COL as f64;
         let top_icons = if kind == Kind::Temp { 34.0 } else { 0.0 };
         let label_h = 18.0;
-        let bottom = h - 40.0; // hour labels and the rain chance below
+        let bottom = h - 52.0; // hour labels, the rain chance and the unit below
         let plot_top = top_icons + label_h + 6.0;
         let plot_h = bottom - plot_top - 8.0;
         // Hour and day separators.
@@ -235,7 +236,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                     rounded_top(cr, x - bw / 2.0, plot_top + plot_h - bh, bw, bh, 5.0);
                     let _ = cr.fill();
                     let label = match kind {
-                        Kind::Precip if hours[i].precip >= 0.05 => format!("{:.1}", v),
+                        Kind::Precip if hours[i].precip >= 0.05 => units::local(format!("{:.1}", v)),
                         Kind::Precip => String::new(),
                         Kind::Uv => format!("{}", v.round()),
                         _ => units::percent(*v),
@@ -292,7 +293,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                         Kind::Temp => units::temp(hours[i].temp),
                         Kind::Humidity => units::percent(vals[i]),
                         Kind::Pressure => format!("{}", match crate::data::prefs::load().pressure_unit.as_str() {
-                            "inhg" => format!("{:.2}", vals[i] * 0.02953),
+                            "inhg" => units::local(format!("{:.2}", vals[i] * 0.02953)),
                             "mmhg" => format!("{:.0}", vals[i] * 0.750062),
                             _ => format!("{:.0}", vals[i]),
                         }),
@@ -308,7 +309,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                 }
             }
         }
-        // A short note of the unit.
+        // A short note of the unit, under the rain chances (beside them it ran into the first one).
         let unit = match kind {
             Kind::Temp => (if crate::data::prefs::load().temp_unit == "f" { "°F" } else { "°C" }).to_string(),
             Kind::Precip => units::precip_unit().to_string(),
@@ -320,7 +321,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
         if !unit.is_empty() {
             let l = layout(w, &unit, 8.0, false);
             set(cr, ink, 0.5);
-            cr.move_to(4.0, h - 14.0);
+            cr.move_to(4.0, h - 13.0);
             pangocairo::functions::show_layout(cr, &l);
         }
     });
