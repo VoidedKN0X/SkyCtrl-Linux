@@ -25,6 +25,24 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.SkyCtrl.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Today, with the animated sky</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/SkyCtrl-Linux/main/data/screenshots/1-today.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Hour by hour</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/SkyCtrl-Linux/main/data/screenshots/2-hourly.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>16 days</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/SkyCtrl-Linux/main/data/screenshots/3-daily.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your places</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/SkyCtrl-Linux/main/data/screenshots/4-places.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/VoidedKN0X/SkyCtrl-Linux</url>
   <url type="bugtracker">https://github.com/VoidedKN0X/SkyCtrl-Linux/issues</url>
   <url type="vcs-browser">https://github.com/VoidedKN0X/SkyCtrl-Linux</url>

@@ -10,6 +10,10 @@ look at.
 It is meant as a replacement for Breezy Weather on a Phosh phone, in the series' "Ctrl Tonal" look
 (SkyCtrl's seed colour is purple, #C084FC, or your phone's accent colour).
 
+## Screenshots
+
+<p><img src="data/screenshots/1-today.png" width="200" alt="Today, with the animated sky"> <img src="data/screenshots/2-hourly.png" width="200" alt="Hour by hour"> <img src="data/screenshots/3-daily.png" width="200" alt="16 days"></p>
+
 ## Features
 
 - **Places**: search any city, town or village (Open-Meteo's geocoding, from GeoNames), in your
