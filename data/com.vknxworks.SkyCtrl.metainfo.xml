@@ -62,6 +62,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.4" date="2026-12-16">
+      <description>
+        <p>The animated sky no longer wakes the phone while SkyCtrl is behind another app or the screen is off. Hourly rows show rain and wind in full instead of cutting them off, the chart's unit no longer runs into the first rain chance, Dutch, French and German show decimal commas, and the saved forecasts' file names no longer reveal your places.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.4</url>
+    </release>
     <release version="1.0.3" date="2026-12-16">
       <description>
         <p>Privacy and polish: data the app keeps (history, recents, saved forecasts and similar) is now encrypted at rest with a key in your keyring; GalleryCtrl no longer leaves thumbnails of vaulted or deleted photos behind; lower idle CPU in SkyCtrl; layout fixes found in the final review.</p>
