@@ -1,6 +1,6 @@
 # SkyCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/SkyCtrl-Linux?label=release)](https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 SkyCtrl is a weather app for Linux phones (postmarketOS, Mobian and others with Phosh), part of the
 VKNXWorks "Ctrl" series. It's native Rust with GTK4 and libadwaita, has no Android version and needs
@@ -95,18 +95,6 @@ Then unpack the release tarball and run its installer (no root, installs into `~
     tar -xzf SkyCtrl-Linux-1.0.0-aarch64-alpine.tar.gz
     sh SkyCtrl-Linux-1.0.0-aarch64-alpine/install.sh
 
-## Data and credits
-
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) and
-[MET Norway](https://api.met.no/) (CC BY 4.0); air quality and pollen from the Copernicus
-Atmosphere Monitoring Service (CAMS) through Open-Meteo; places from GeoNames through Open-Meteo;
-warnings from [MeteoAlarm](https://meteoalarm.org/); NUTS regions from Eurostat's GISCO. SkyCtrl is
-not made or endorsed by any of them.
-
-## Building
-
-See [DEVELOPMENT.md](DEVELOPMENT.md) for building from source.
-
 ## Built by GitHub
 
 **Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
@@ -117,6 +105,37 @@ builds has no secrets and the job that publishes runs none of the app's code.
 the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
 `gh attestation verify SkyCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/SkyCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
 (the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
+## Privacy
+
+SkyCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/SkyCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## Not possible on Phosh
+
+Phosh has no home-screen widgets, so there are none; the nearest thing is the optional "current
+weather" notification, which stays up to date and shows on the lock screen. Belgium's KMI/IRM has no
+documented public forecast API (its own app uses a private one), so it isn't a source; its warnings come through MeteoAlarm instead. There is no
+precipitation radar map (no free, key-less radar tile service that may be used this way) and no
+nowcast from MET Norway outside the Nordic countries, so the next 2 hours always come from
+Open-Meteo. Weather has no file type or link scheme to be the default app for, so SkyCtrl has no
+"Use as default" setting. The background check can't wake a suspended phone by itself: it runs when
+the phone is awake and right after it wakes up.
+
+## Building
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for building from source.
+
+## Data and credits
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) and
+[MET Norway](https://api.met.no/) (CC BY 4.0); air quality and pollen from the Copernicus
+Atmosphere Monitoring Service (CAMS) through Open-Meteo; places from GeoNames through Open-Meteo;
+warnings from [MeteoAlarm](https://meteoalarm.org/); NUTS regions from Eurostat's GISCO. SkyCtrl is
+not made or endorsed by any of them.
 
 ## The Ctrl series
 
@@ -177,17 +196,6 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
 
-## Licence
+## License
 
 GNU General Public License v3.0 only (see LICENSE).
-
-## Not possible on Phosh
-
-Phosh has no home-screen widgets, so there are none; the nearest thing is the optional "current
-weather" notification, which stays up to date and shows on the lock screen. Belgium's KMI/IRM has no
-documented public forecast API (its own app uses a private one), so it isn't a source; its warnings come through MeteoAlarm instead. There is no
-precipitation radar map (no free, key-less radar tile service that may be used this way) and no
-nowcast from MET Norway outside the Nordic countries, so the next 2 hours always come from
-Open-Meteo. Weather has no file type or link scheme to be the default app for, so SkyCtrl has no
-"Use as default" setting. The background check can't wake a suspended phone by itself: it runs when
-the phone is awake and right after it wakes up.

@@ -1,0 +1,29 @@
+# Changelog
+
+What changed in each release of SkyCtrl for Linux, newest first. Every release on the [Releases page](https://github.com/VoidedKN0X/SkyCtrl-Linux/releases) has the same notes, with the download and its SHA-256.
+
+This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
+
+## v1.0.5 (2026-12-18)
+
+The app lock is harder to get around: it stays on when its settings file is removed, the wait after wrong PINs survives a restart, the app locks when the phone's screen locks, and Forgot PIN asks for the phone's password first. Messages appear above the tab bar.
+
+## v1.0.4 (2026-12-16)
+
+The animated sky no longer wakes the phone while SkyCtrl is behind another app or the screen is off. Hourly rows show rain and wind in full instead of cutting them off, the chart's unit no longer runs into the first rain chance, Dutch, French and German show decimal commas, and the saved forecasts' file names no longer reveal your places.
+
+## v1.0.3 (2026-12-16)
+
+Privacy and polish: data the app keeps (history, recents, saved forecasts and similar) is now encrypted at rest with a key in your keyring; GalleryCtrl no longer leaves thumbnails of vaulted or deleted photos behind; lower idle CPU in SkyCtrl; layout fixes found in the final review.
+
+## v1.0.2 (2026-12-15)
+
+The floating tab bar sits lower: 12 px above the bottom edge instead of higher up, with lists, mini player, buttons and toasts moved along.
+
+## v1.0.1 (2026-12-15)
+
+Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.
+
+## v1.0.0 (2026-12-14)
+
+First release.
