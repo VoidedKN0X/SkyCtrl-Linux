@@ -302,8 +302,27 @@ fn next_hours(win: &Window, fc: &Forecast, now: i64, zone: &Zone) -> gtk::Widget
     section(t("Next 24 hours"), &b).upcast()
 }
 
+/// The columns of a list of days or hours, equally wide in every row: a long name ("Donnerstag",
+/// "Maintenant") would otherwise push the rest of its own row aside.
+#[derive(Clone)]
+pub struct Cols(Vec<gtk::SizeGroup>);
+
+impl Cols {
+    pub fn new(n: usize) -> Self {
+        Self((0..n).map(|_| gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal)).collect())
+    }
+
+    /// The next cell of a row belongs to column `i`.
+    pub fn add(&self, i: usize, cell: &impl IsA<gtk::Widget>) {
+        if let Some(g) = self.0.get(i) {
+            g.add_widget(cell);
+        }
+    }
+}
+
 /// One row of the daily list: day, symbol, rain chance, low, range bar, high.
-pub fn day_row(win: &Window, d: &crate::model::Day, index: usize, all_lo: f64, all_hi: f64, now_temp: Option<f64>, zone: &Zone, now: i64) -> gtk::Widget {
+#[allow(clippy::too_many_arguments)]
+pub fn day_row(cols: &Cols, win: &Window, d: &crate::model::Day, index: usize, all_lo: f64, all_hi: f64, now_temp: Option<f64>, zone: &Zone, now: i64) -> gtk::Widget {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.add_css_class("day-row");
     let name = time::day_name(zone, d.time, now);
@@ -311,13 +330,19 @@ pub fn day_row(win: &Window, d: &crate::model::Day, index: usize, all_lo: f64, a
     names.set_size_request(78, -1);
     names.append(&gtk::Label::builder().label(&name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["day-name"]).build());
     names.append(&gtk::Label::builder().label(time::date_short(zone, d.time + 12 * 3600)).xalign(0.0).css_classes(["day-date"]).build());
+    cols.add(0, &names);
     row.append(&names);
     row.append(&sky::icon(d.cond, true, 30));
     let pp = gtk::Label::builder().label(d.precip_prob.filter(|p| *p >= 10.0).map(units::percent).unwrap_or_default()).css_classes(["hour-rain"]).width_chars(3).xalign(1.0).build();
+    cols.add(1, &pp);
     row.append(&pp);
-    row.append(&gtk::Label::builder().label(units::temp(d.min)).css_classes(["day-min"]).width_chars(3).xalign(1.0).build());
+    let min = gtk::Label::builder().label(units::temp(d.min)).css_classes(["day-min"]).width_chars(3).xalign(1.0).build();
+    cols.add(2, &min);
+    row.append(&min);
     row.append(&charts::range_bar(d.min, d.max, all_lo, all_hi, now_temp));
-    row.append(&gtk::Label::builder().label(units::temp(d.max)).css_classes(["day-max"]).width_chars(3).xalign(0.0).build());
+    let max = gtk::Label::builder().label(units::temp(d.max)).css_classes(["day-max"]).width_chars(3).xalign(0.0).build();
+    cols.add(3, &max);
+    row.append(&max);
     row.update_property(&[gtk::accessible::Property::Label(&format!("{name}: {}, {} / {}", d.cond.name(), units::temp(d.max), units::temp(d.min)))]);
     let w = win.clone();
     widgets::row_button(&row, move || crate::ui::daily::open_day(&w, index)).upcast()
@@ -328,9 +353,10 @@ fn week(win: &Window, fc: &Forecast, now: i64, zone: &Zone) -> gtk::Widget {
     let all_lo = days.iter().map(|d| d.min).fold(f64::MAX, f64::min);
     let all_hi = days.iter().map(|d| d.max).fold(f64::MIN, f64::max);
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let cols = Cols::new(4);
     for (i, d) in days.iter().enumerate() {
         let cur = if i == 0 { Some(fc.current.temp) } else { None };
-        b.append(&day_row(win, d, i, all_lo, all_hi, cur, zone, now));
+        b.append(&day_row(&cols, win, d, i, all_lo, all_hi, cur, zone, now));
     }
     let n = fc.days_from(now).len();
     let w = win.clone();

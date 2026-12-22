@@ -67,12 +67,18 @@ pub fn chart_card(hours: Vec<Hour>, zone: &Zone) -> gtk::Box {
 }
 
 /// One hour in the list: time, symbol, temperature, rain, wind; the rest underneath.
-pub fn hour_row(h: &Hour, zone: &Zone, now: i64) -> gtk::Widget {
+pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Widget {
     let row = gtk::Box::new(gtk::Orientation::Vertical, 2);
     row.add_css_class("hour-row");
-    let top = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let label = if h.time <= now { t("Now").to_string() } else { time::clock(zone, h.time) };
-    top.append(&gtk::Label::builder().label(label).width_chars(6).xalign(0.0).css_classes(["day-name", "numeric"]).build());
+    let when = gtk::Label::builder().label(label).width_chars(6).xalign(0.0).css_classes(["day-name", "numeric"]).build();
+    if when.label().chars().count() > 6 {
+        // "Maintenant": smaller, so its column leaves the rain and the wind on one line.
+        when.add_css_class("long");
+    }
+    cols.add(0, &when);
+    top.append(&when);
     top.append(&sky::icon(h.cond, h.day, 28));
     let mid = gtk::Box::new(gtk::Orientation::Vertical, 0);
     mid.set_hexpand(true);
@@ -95,6 +101,7 @@ pub fn hour_row(h: &Hour, zone: &Zone, now: i64) -> gtk::Widget {
     if let Some(fl) = h.feels {
         temps.append(&gtk::Label::builder().label(f("feels {temp}", &[("temp", &units::temp(fl))])).xalign(1.0).css_classes(["tile-sub"]).build());
     }
+    cols.add(1, &temps);
     top.append(&temps);
     row.append(&top);
     // Tap to see the rest.
@@ -141,13 +148,14 @@ fn render(win: &Window, body: &gtk::Box) {
     body.append(&chart_card(hours.clone(), &zone));
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let mut last_day = zone.day_start(now);
+    let cols = today::Cols::new(2);
     for h in &hours {
         let d = zone.day_start(h.time);
         if d != last_day {
             last_day = d;
             list.append(&gtk::Label::builder().label(time::day_name(&zone, d, now)).xalign(0.0).css_classes(["list-day"]).build());
         }
-        list.append(&hour_row(h, &zone, now));
+        list.append(&hour_row(&cols, h, &zone, now));
     }
     let c = widgets::card(&list, false);
     c.set_margin_start(20);

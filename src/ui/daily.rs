@@ -28,9 +28,10 @@ fn render(win: &Window, body: &gtk::Box) {
     let all_lo = days.iter().map(|d| d.min).fold(f64::MAX, f64::min);
     let all_hi = days.iter().map(|d| d.max).fold(f64::MIN, f64::max);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let cols = today::Cols::new(4);
     for (i, d) in days.iter().enumerate() {
         let cur = if i == 0 { Some(fc.current.temp) } else { None };
-        list.append(&today::day_row(win, d, i, all_lo, all_hi, cur, &zone, now));
+        list.append(&today::day_row(&cols, win, d, i, all_lo, all_hi, cur, &zone, now));
     }
     body.append(&gtk::Label::builder().label(f("{n} days", &[("n", &days.len())])).xalign(0.0).css_classes(["ctrl-label", "group-title"]).build());
     let c = widgets::card(&list, false);
@@ -95,8 +96,9 @@ pub fn open_day(win: &Window, index: usize) {
         body.append(&gtk::Label::builder().label(t("Hour by hour")).xalign(0.0).css_classes(["ctrl-label", "group-title"]).margin_top(12).build());
         body.append(&hourly::chart_card(hours.clone(), &zone));
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let cols = today::Cols::new(2);
         for h in &hours {
-            list.append(&hourly::hour_row(h, &zone, now));
+            list.append(&hourly::hour_row(&cols, h, &zone, now));
         }
         let c = widgets::card(&list, false);
         c.set_margin_start(20);

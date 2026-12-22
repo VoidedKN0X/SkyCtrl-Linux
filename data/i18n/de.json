@@ -41,7 +41,7 @@
 "Can't reach the weather service. Check your connection.": "Der Wetterdienst ist nicht erreichbar. Prüfe deine Verbindung.",
 "Cancel": "Abbrechen",
 "Carbon monoxide": "Kohlenmonoxid",
-"Chance of rain": "Regenwahrscheinlichkeit",
+"Chance of rain": "Regenrisiko",
 "Chance {chance}": "Wahrscheinlichkeit {chance}",
 "Change app PIN": "App-PIN ändern",
 "Checks the weather while SkyCtrl is closed and starts it at login. Off: no notifications while it's closed.": "Prüft das Wetter, während SkyCtrl geschlossen ist, und startet es bei der Anmeldung. Aus: keine Benachrichtigungen, solange es geschlossen ist.",

@@ -321,7 +321,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
         if !unit.is_empty() {
             let l = layout(w, &unit, 8.0, false);
             set(cr, ink, 0.5);
-            cr.move_to(4.0, h - 13.0);
+            cr.move_to(18.0, h - 13.0);
             pangocairo::functions::show_layout(cr, &l);
         }
     });
