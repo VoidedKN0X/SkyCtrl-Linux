@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.8 (2026-12-22)
+
+Clearer icons for air quality and pressure, long weather names in the hourly list stay whole on two lines, and the day's name in the hourly chart no longer runs into an icon.
+
 ## v1.0.7 (2026-12-22)
 
 The columns of the hour and day lists line up in every language, the moon can be seen in the light theme, the unit under the charts no longer touches the corner, and the settings icons have one colour.
