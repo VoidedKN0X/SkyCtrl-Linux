@@ -16,7 +16,7 @@ use crate::model::Cond;
 
 type C = (f64, f64, f64);
 
-fn hex(h: u32) -> C {
+pub fn hex(h: u32) -> C {
     (((h >> 16) & 0xFF) as f64 / 255.0, ((h >> 8) & 0xFF) as f64 / 255.0, (h & 0xFF) as f64 / 255.0)
 }
 
@@ -89,9 +89,13 @@ pub fn moon(cr: &Context, cx: f64, cy: f64, r: f64, phase: f64, lit: C, dark: C,
     let _ = cr.fill();
 }
 
-fn moon_icon(cr: &Context, cx: f64, cy: f64, r: f64) {
+/// The moon's colour on a light card: the pale one it has on the sky vanishes there.
+pub const MOON_ON_LIGHT: u32 = 0x6B74A6;
+const MOON: u32 = 0xE5E7EB;
+
+fn moon_icon(cr: &Context, cx: f64, cy: f64, r: f64, c: C) {
     // A crescent for "night" art.
-    set(cr, hex(0xE5E7EB), 1.0);
+    set(cr, c, 1.0);
     cr.new_path();
     cr.arc(cx, cy, r, 0.0, 2.0 * PI);
     cr.new_sub_path();
@@ -161,7 +165,7 @@ fn art_in(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64
         if day {
             sun(cr, x + s * if small { 0.36 } else { 0.5 }, y + s * if small { 0.36 } else { 0.5 }, s * if small { 0.16 } else { 0.22 }, spin);
         } else {
-            moon_icon(cr, x + s * if small { 0.38 } else { 0.5 }, y + s * if small { 0.36 } else { 0.5 }, s * if small { 0.17 } else { 0.24 });
+            moon_icon(cr, x + s * if small { 0.38 } else { 0.5 }, y + s * if small { 0.36 } else { 0.5 }, s * if small { 0.17 } else { 0.24 }, hex(if on_light { MOON_ON_LIGHT } else { MOON }));
         }
     };
     match cond {
@@ -683,7 +687,7 @@ mod hero_imp {
                     if day {
                         sun(cr, cx, cy, s * if small { 0.16 } else { 0.22 }, 0.0);
                     } else {
-                        moon_icon(cr, if small { s * 0.38 } else { cx }, cy, s * if small { 0.17 } else { 0.24 });
+                        moon_icon(cr, if small { s * 0.38 } else { cx }, cy, s * if small { 0.17 } else { 0.24 }, hex(MOON));
                     }
                 })).flatten();
                 let rest = texture(s, s, scale, |cr| art_in(cr, cond, day, 0.0, 0.0, s, 0.0, false, false));

@@ -522,7 +522,7 @@ pub fn moon(phase: f64, size: i32) -> crate::ui::flat::Flat {
     d.set_draw_func(move |w, cr, width, height| {
         let ink = fg(w);
         let r = (width.min(height) as f64) / 2.0 - 1.0;
-        crate::ui::sky::moon(cr, width as f64 / 2.0, height as f64 / 2.0, r, phase, (0.93, 0.92, 0.86), ink, 0.12);
+        crate::ui::sky::moon(cr, width as f64 / 2.0, height as f64 / 2.0, r, phase, if crate::theme::palette().dark { (0.93, 0.92, 0.86) } else { crate::ui::sky::hex(crate::ui::sky::MOON_ON_LIGHT) }, ink, 0.12);
     });
     crate::ui::flat::Flat::new(&d)
 }
