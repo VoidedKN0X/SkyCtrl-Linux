@@ -142,7 +142,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
         let ink = fg(w);
         let acc = accent();
         let col = COL as f64;
-        let top_icons = if kind == Kind::Temp { 34.0 } else { 0.0 };
+        let top_icons = if kind == Kind::Temp { 40.0 } else { 0.0 };
         let label_h = 18.0;
         let bottom = h - 52.0; // hour labels, the rain chance and the unit below
         let plot_top = top_icons + label_h + 6.0;
@@ -161,7 +161,8 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
             }
             text_c(cr, w, &time::hour(&zone, hr.time), x, bottom + 6.0, 9.0, false, ink, 0.7);
             if kind == Kind::Temp {
-                crate::ui::sky::art_on_card(cr, hr.cond, hr.day, x - 13.0, 6.0, 26.0);
+                // Under the day's name at midnight, not through it.
+                crate::ui::sky::art_on_card(cr, hr.cond, hr.day, x - 13.0, 12.0, 26.0);
             }
             if let Some(p) = hr.precip_prob.filter(|p| *p >= 10.0 && kind != Kind::Precip) {
                 text_c(cr, w, &units::percent(p), x, bottom + 22.0, 8.0, false, RAIN, 1.0);
