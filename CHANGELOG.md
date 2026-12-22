@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.7 (2026-12-22)
+
+The columns of the hour and day lists line up in every language, the moon can be seen in the light theme, the unit under the charts no longer touches the corner, and the settings icons have one colour.
+
 ## v1.0.6 (2026-12-22)
 
 With NtfyCtrl installed and switched on, SkyCtrl no longer stays running for its weather checks: NtfyCtrl wakes it when a check is due, also right after the phone slept. Tapping the tab you are on scrolls back to the top; messages at the bottom wrap instead of being cut off.
