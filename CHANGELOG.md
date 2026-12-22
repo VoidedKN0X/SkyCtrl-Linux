@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.6 (2026-12-22)
+
+With NtfyCtrl installed and switched on, SkyCtrl no longer stays running for its weather checks: NtfyCtrl wakes it when a check is due, also right after the phone slept. Tapping the tab you are on scrolls back to the top; messages at the bottom wrap instead of being cut off.
+
 ## v1.0.5 (2026-12-18)
 
 The app lock is harder to get around: it stays on when its settings file is removed, the wait after wrong PINs survives a restart, the app locks when the phone's screen locks, and Forgot PIN asks for the phone's password first. Messages appear above the tab bar.
