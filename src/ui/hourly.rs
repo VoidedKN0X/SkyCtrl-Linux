@@ -82,7 +82,8 @@ pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Wid
     top.append(&sky::icon(h.cond, h.day, 28));
     let mid = gtk::Box::new(gtk::Orientation::Vertical, 0);
     mid.set_hexpand(true);
-    mid.append(&gtk::Label::builder().label(h.cond.name()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    // "Partiellement nuageux" takes two lines rather than losing its end.
+    mid.append(&gtk::Label::builder().label(h.cond.name()).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build());
     let mut bits: Vec<String> = vec![];
     if let Some(p) = h.precip_prob {
         bits.push(f("Rain {chance}", &[("chance", &units::percent(p))]));
