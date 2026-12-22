@@ -45,6 +45,7 @@
 "Chance {chance}": "Kans {chance}",
 "Change app PIN": "App-pincode wijzigen",
 "Checks the weather while SkyCtrl is closed and starts it at login. Off: no notifications while it's closed.": "Controleert het weer terwijl SkyCtrl gesloten is en start het bij het aanmelden. Uit: geen meldingen terwijl het gesloten is.",
+"NtfyCtrl wakes SkyCtrl for its weather checks, so it doesn't stay running. Off: no notifications while it's closed.": "NtfyCtrl wekt SkyCtrl voor de weercontroles, zodat het niet actief hoeft te blijven. Uit: geen meldingen terwijl het gesloten is.",
 "Choose an app PIN": "Kies een app-pincode",
 "City, town or village": "Stad, gemeente of dorp",
 "Clear": "Helder",

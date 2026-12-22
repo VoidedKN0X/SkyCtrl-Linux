@@ -99,7 +99,12 @@ fn fill(win: &Window, body: &gtk::Box) {
     // Notifications and the background check.
     let g = Group::new(Some(t("Notifications"))).with_footer(t("SkyCtrl then starts when you log in and keeps running without a window. It only wakes up when a check is due (and after the phone wakes from sleep), so it uses very little battery. Phosh has no home-screen widgets: the current weather notification is the nearest thing, and it shows on the lock screen."));
     let (w, b) = (win.clone(), body.clone());
-    g.add(&widgets::switch_row(t("Run in the background"), Some(t("Checks the weather while SkyCtrl is closed and starts it at login. Off: no notifications while it's closed.")), Some("view-refresh-symbolic"), p.background, move |v| {
+    let bg_sub = if crate::notify::via_ntfyctrl() {
+        t("NtfyCtrl wakes SkyCtrl for its weather checks, so it doesn't stay running. Off: no notifications while it's closed.")
+    } else {
+        t("Checks the weather while SkyCtrl is closed and starts it at login. Off: no notifications while it's closed.")
+    };
+    g.add(&widgets::switch_row(t("Run in the background"), Some(bg_sub), Some("view-refresh-symbolic"), p.background, move |v| {
         prefs::update(|p| p.background = v);
         crate::notify::apply();
         refill(&w, &b);

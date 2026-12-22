@@ -54,7 +54,10 @@ It is meant as a replacement for Breezy Weather on a Phosh phone, in the series'
 - **Background check and notifications** (all off until you turn them on): SkyCtrl then starts at
   login (`skyctrl --background`, no window) and keeps running with its window closed. It sleeps until
   a check is due (every 30 minutes to 12 hours, and right after the phone wakes from suspend), then
-  refreshes one place (the first, or the one you pick) and sends:
+  refreshes one place (the first, or the one you pick). With
+  [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on, SkyCtrl doesn't
+  stay running for this: NtfyCtrl's one small service wakes it when a check is due (also after the
+  phone slept), it checks, notifies and ends again. It sends:
   new weather warnings (from yellow, orange or red up); "rain soon" when rain is about to start in the
   next 2 hours; one quiet "current weather" notification that is always up to date and shows on the
   lock screen; and a morning forecast at the time you choose. Plain desktop notifications, no extra

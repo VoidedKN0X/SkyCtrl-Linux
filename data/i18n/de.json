@@ -45,6 +45,7 @@
 "Chance {chance}": "Wahrscheinlichkeit {chance}",
 "Change app PIN": "App-PIN ändern",
 "Checks the weather while SkyCtrl is closed and starts it at login. Off: no notifications while it's closed.": "Prüft das Wetter, während SkyCtrl geschlossen ist, und startet es bei der Anmeldung. Aus: keine Benachrichtigungen, solange es geschlossen ist.",
+"NtfyCtrl wakes SkyCtrl for its weather checks, so it doesn't stay running. Off: no notifications while it's closed.": "NtfyCtrl weckt SkyCtrl für die Wetterabfragen, es läuft also nicht dauerhaft weiter. Aus: keine Benachrichtigungen, solange es geschlossen ist.",
 "Choose an app PIN": "App-PIN wählen",
 "City, town or village": "Stadt, Gemeinde oder Dorf",
 "Clear": "Klar",

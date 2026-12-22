@@ -96,7 +96,9 @@ fn app() -> Option<adw::Application> {
 
 fn send(id: &str, title: &str, body: &str, icon: &str, priority: gio::NotificationPriority, target: &str) {
     let Some(app) = app() else { return };
-    let n = gio::Notification::new(title);
+    // Through NtfyCtrl when it does the background work (a tap then reaches SkyCtrl even after the
+    // process that sent it has ended); otherwise the system's own way, as before.
+    let mut n = crate::ntfyctrl::Note::new(title);
     if !body.is_empty() {
         n.set_body(Some(body));
     }
@@ -106,13 +108,13 @@ fn send(id: &str, title: &str, body: &str, icon: &str, priority: gio::Notificati
     if id == "current" {
         n.set_category(Some("weather"));
     }
-    app.send_notification(Some(id), &n);
+    crate::ntfyctrl::send(&app, Some(id), &n);
     SENT.with(|s| s.borrow_mut().insert(id.to_string()));
 }
 
 fn withdraw(id: &str) {
     if let Some(app) = app() {
-        app.withdraw_notification(id);
+        crate::ntfyctrl::withdraw(&app, id);
     }
     SENT.with(|s| s.borrow_mut().remove(id));
 }
@@ -131,9 +133,57 @@ pub fn place() -> Option<places::Place> {
     places::find(&id).or_else(|| places::get().places.into_iter().next())
 }
 
-/// Whether SkyCtrl keeps running with its window closed.
+/// Whether SkyCtrl keeps running with its window closed: "Run in the background" is on and
+/// NtfyCtrl doesn't do the timing.
 pub fn keeps_running() -> bool {
-    prefs::load().background
+    prefs::load().background && !via_ntfyctrl()
+}
+
+/// NtfyCtrl's shared timer wakes SkyCtrl for its checks (it is installed and switched on), so
+/// SkyCtrl doesn't stay running for them, and a check that fell due while the phone slept comes
+/// when it wakes.
+pub fn via_ntfyctrl() -> bool {
+    crate::ntfyctrl::in_use()
+}
+
+/// What SkyCtrl hands to NtfyCtrl: a check every "refresh" minutes (15 at least) and one at the
+/// morning forecast's time.
+fn registration(p: &prefs::Prefs) -> crate::ntfyctrl::Registration {
+    let mut extra = vec![];
+    if p.notify_daily {
+        if let Some((h, m)) = parse_hm(&p.daily_time) {
+            extra.push(crate::ntfyctrl::Extra { kind: "daily".into(), every_min: 0, first_after_s: 60, daily_at_min: Some((h * 60 + m) as u32) });
+        }
+    }
+    crate::ntfyctrl::Registration {
+        name: "SkyCtrl",
+        enabled: p.background && any_notifications(p),
+        topics: vec![],
+        check_every_min: p.refresh_minutes.max(15),
+        first_check_after_s: 30,
+        push_min_gap_s: 0,
+        extra_checks: extra,
+        resident: false,
+        background_args: vec![],
+        categories: vec![],
+        settings_action: "app.open::settings".into(),
+    }
+}
+
+/// NtfyCtrl woke SkyCtrl (without a window when it wasn't running): one check, then the process
+/// is let go again.
+pub fn on_wake(_trigger: crate::ntfyctrl::Trigger, work: crate::ntfyctrl::Work) {
+    if CHECKING.with(|c| c.replace(true)) {
+        // A check is running already; it is the same one.
+        work.finish();
+        return;
+    }
+    rt::spawn_local(async move {
+        run_check(false).await;
+        CHECKING.with(|c| c.set(false));
+        schedule();
+        work.finish();
+    });
 }
 
 fn any_notifications(p: &prefs::Prefs) -> bool {
@@ -144,7 +194,13 @@ fn any_notifications(p: &prefs::Prefs) -> bool {
 pub fn apply() {
     let Some(app) = app() else { return };
     let p = prefs::load();
-    let keep = p.background;
+    let handed_over = via_ntfyctrl();
+    if handed_over && p.background && any_notifications(&p) {
+        crate::ntfyctrl::register(&registration(&p));
+    } else {
+        crate::ntfyctrl::unregister();
+    }
+    let keep = p.background && !handed_over;
     HELD.with(|h| {
         let mut h = h.borrow_mut();
         if keep && h.is_none() {
@@ -154,7 +210,7 @@ pub fn apply() {
         }
     });
     set_autostart(keep);
-    if !p.notify_current || !keep {
+    if !p.notify_current || !p.background {
         withdraw("current");
     }
     schedule();
@@ -229,7 +285,7 @@ pub fn start(app: &adw::Application) {
     APP.with(|a| a.replace(Some(app.clone())));
     // Writes the autostart entry again (one left with an old or "(deleted)" path is repaired), or
     // removes one left behind with "Run in the background" off.
-    set_autostart(prefs::load().background);
+    set_autostart(keeps_running());
     let anchor = gtk::Label::new(None);
     // When the app itself refreshes the notification place, the current-weather notification follows.
     crate::weather::watch(&anchor, |id| {
@@ -425,5 +481,38 @@ pub fn fake_alert() -> Alert {
         sender: "SkyCtrl test".into(),
         web: String::new(),
         area: "Test area".into(),
+    }
+}
+
+#[cfg(test)]
+mod handover_tests {
+    use super::*;
+
+    #[test]
+    fn what_ntfyctrl_is_asked_to_do() {
+        let mut p = prefs::Prefs::default();
+        p.background = true;
+        p.notify_alerts = true;
+        p.notify_daily = false;
+        p.notify_current = false;
+        p.notify_rain = false;
+        p.refresh_minutes = 60;
+        let r = registration(&p);
+        assert!(r.enabled && !r.resident && r.extra_checks.is_empty());
+        assert_eq!(r.check_every_min, 60);
+        // Never more often than every 15 minutes; the morning forecast gets its own time.
+        p.refresh_minutes = 5;
+        p.notify_daily = true;
+        p.daily_time = "07:30".into();
+        let r = registration(&p);
+        assert_eq!(r.check_every_min, 15);
+        assert_eq!(r.extra_checks.iter().map(|x| (x.kind.as_str(), x.daily_at_min)).collect::<Vec<_>>(), [("daily", Some(450))]);
+        // Nothing to notify about, or "Run in the background" off: nothing is handed over.
+        p.notify_alerts = false;
+        p.notify_daily = false;
+        assert!(!registration(&p).enabled);
+        p.notify_alerts = true;
+        p.background = false;
+        assert!(!registration(&p).enabled);
     }
 }

@@ -41,6 +41,7 @@ mod i18n;
 mod location;
 mod model;
 mod notify;
+mod ntfyctrl;
 mod rt;
 mod theme;
 mod time;
@@ -111,6 +112,8 @@ fn main() -> gtk::glib::ExitCode {
         });
         app.add_action(&open);
         notify::start(app);
+        // NtfyCtrl's timer wakes SkyCtrl (without a window) for the weather checks.
+        ntfyctrl::install_action(app, notify::on_wake);
         // For tests: SKYCTRL_QUIT_AFTER=40 quits after 40 seconds, taking back every notification it sent
         // (so a test leaves nothing behind on the phone).
         if let Some(secs) = hook!("SKYCTRL_QUIT_AFTER").ok().and_then(|s| s.parse::<u32>().ok()) {

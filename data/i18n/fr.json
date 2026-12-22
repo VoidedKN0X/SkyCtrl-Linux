@@ -45,6 +45,7 @@
 "Chance {chance}": "Risque {chance}",
 "Change app PIN": "Modifier le code PIN de l'application",
 "Checks the weather while SkyCtrl is closed and starts it at login. Off: no notifications while it's closed.": "Vérifie la météo quand SkyCtrl est fermé et le lance à la connexion. Désactivé : aucune notification tant qu'il est fermé.",
+"NtfyCtrl wakes SkyCtrl for its weather checks, so it doesn't stay running. Off: no notifications while it's closed.": "NtfyCtrl réveille SkyCtrl pour ses vérifications météo : il ne reste donc pas actif. Désactivé : aucune notification tant qu'il est fermé.",
 "Choose an app PIN": "Choisissez un code PIN pour l'application",
 "City, town or village": "Ville, commune ou village",
 "Clear": "Dégagé",
