@@ -62,6 +62,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.11" date="2026-12-23">
+      <description>
+        <p>"Forgot PIN?" now erases everything SkyCtrl keeps on this phone and says exactly what goes, as on Android; cut off halfway, it finishes at the next start. The daily forecast is no longer lost when NtfyCtrl (1.0.9 or older) wakes SkyCtrl just before its time.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.11</url>
+    </release>
     <release version="1.0.10" date="2026-12-23">
       <description>
         <p>The moving sky uses much less battery: it is drawn more cheaply, and it comes to rest after 20 seconds without a touch. Touch the screen and it moves again. You can still turn it off in the settings.</p>

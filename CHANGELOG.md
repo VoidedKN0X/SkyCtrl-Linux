@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.11 (2026-12-23)
+
+"Forgot PIN?" now erases everything SkyCtrl keeps on this phone and says exactly what goes, as on Android; cut off halfway, it finishes at the next start. The daily forecast is no longer lost when NtfyCtrl (1.0.9 or older) wakes SkyCtrl just before its time.
+
 ## v1.0.10 (2026-12-23)
 
 The moving sky uses much less battery: it is drawn more cheaply, and it comes to rest after 20 seconds without a touch. Touch the screen and it moves again. You can still turn it off in the settings.
