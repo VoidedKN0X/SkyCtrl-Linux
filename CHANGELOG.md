@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.10 (2026-12-23)
+
+The moving sky uses much less battery: it is drawn more cheaply, and it comes to rest after 20 seconds without a touch. Touch the screen and it moves again. You can still turn it off in the settings.
+
 ## v1.0.9 (2026-12-23)
 
 Pages no longer run off the right edge with large text. "Forgot PIN?" deletes your places first and takes the app lock off last; if it is interrupted, SkyCtrl finishes it at the next start.
