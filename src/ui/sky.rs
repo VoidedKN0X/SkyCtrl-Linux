@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Weather drawn in code (no image files): the condition art (sun, moon, clouds, rain, snow,
 //! lightning) in any size, the moon in its phase, and the animated sky behind the current weather.
-//! The animation runs (17 frames a second for rain and snow, 10 for the rest) only while it's on screen; with
-//! "Animated backgrounds" off it's one still picture.
+//! The animation runs (17 frames a second for rain and snow, 10 for clouds, 5 for stars and sun) only
+//! while it's on screen, and comes to rest [REST_US] after the last touch; with "Animated
+//! backgrounds" off it's one still picture.
 
 use std::cell::Cell;
 use std::f64::consts::PI;
@@ -274,6 +275,7 @@ pub fn gradient(cond: Cond, day: bool) -> (C, C) {
 /// moved, stars and snowflakes are small rounded colour nodes, so a frame costs a few dozen nodes
 /// instead of painting the whole sky on the CPU and uploading it again.
 pub fn background(cond: Cond, day: bool) -> SkyBg {
+    let (cond, day) = test_sky().unwrap_or((cond, day));
     let d: SkyBg = glib::Object::new();
     d.set_hexpand(true);
     d.set_vexpand(true);
@@ -286,6 +288,31 @@ pub fn background(cond: Cond, day: bool) -> SkyBg {
     d
 }
 
+/// Test builds: SKYCTRL_TEST_SKY=clear|cloudy|rain|snow, with "-night" after it for the night, to measure one.
+fn test_sky() -> Option<(Cond, bool)> {
+    let v = hook!("SKYCTRL_TEST_SKY").ok()?;
+    let c = match v.trim_end_matches("-night") {
+        "clear" => Cond::Clear,
+        "cloudy" => Cond::PartlyCloudy,
+        "rain" => Cond::Rain,
+        "snow" => Cond::Snow,
+        _ => return None,
+    };
+    Some((c, !v.ends_with("-night")))
+}
+
+/// Test builds: SKYCTRL_TEST_SKY_LOG=1 says when the animation starts, stops and rests.
+fn log(what: &str, sky: &SkyBg) {
+    if test_n("LOG").is_some() {
+        eprintln!("TEST sky: {what} at {} ms, frame {}", glib::monotonic_time() / 1000, sky.imp().frame.get());
+    }
+}
+
+/// Test builds: SKYCTRL_TEST_SKY_<name>=n.
+fn test_n(name: &str) -> Option<u64> {
+    hook!(format!("SKYCTRL_TEST_SKY_{name}")).ok()?.parse().ok()
+}
+
 // The sky animation's clock: when it last moved and its frame number.
 thread_local! {
     static LAST_TICK: Cell<(i64, u64)> = const { Cell::new((0, 0)) };
@@ -296,6 +323,37 @@ thread_local! {
 /// Whether the sky that last moved runs at 17 frames a second (10 otherwise).
 pub fn fast() -> bool {
     FAST.with(|f| f.get())
+}
+
+/// The animation rests this long after the last touch (µs): a phone that lies there showing the weather
+/// doesn't draw for nothing.
+const REST_US: i64 = 20_000_000;
+
+thread_local! {
+    static LAST_TOUCH: Cell<i64> = const { Cell::new(0) };
+}
+
+/// The screen was touched (or a key pressed, or the window came back): a sky at rest moves again.
+pub fn touched() {
+    LAST_TOUCH.with(|t| t.set(glib::monotonic_time()));
+    let skies: Vec<SkyBg> = SKIES.with(|s| s.borrow().iter().filter_map(|x| x.upgrade()).collect());
+    for sky in skies.iter().filter(|s| s.imp().resting.replace(false) && s.is_mapped()) {
+        sky.start();
+    }
+}
+
+/// Milliseconds between two frames.
+fn interval(cond: Cond) -> u64 {
+    if cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail) {
+        // Rain, snow and lightning move fast.
+        60
+    } else if cond == Cond::Clear {
+        // Twinkling stars, the sun's glow and its slow turn: steps too small to see.
+        200
+    } else {
+        // Clouds and fog drift 6 to 14 px a second.
+        100
+    }
 }
 
 /// When the sky last moved (µs, monotonic) and its frame number: the tab bar's blur uses it to tell
@@ -331,6 +389,8 @@ mod imp {
         pub t: Cell<f64>,
         pub frame: Cell<u64>,
         pub timer: RefCell<Option<glib::SourceId>>,
+        /// Came to rest ([super::REST_US]); the next touch starts it.
+        pub resting: Cell<bool>,
         /// Clouds and the rain drop as textures, for a scale factor.
         pub layers: RefCell<Option<super::Layers>>,
         /// Widgets that move with the sky (redrawn on its frames).
@@ -354,6 +414,7 @@ mod imp {
         // with the window closed.
         fn map(&self) {
             self.parent_map();
+            super::touched();
             self.obj().start();
         }
         fn unmap(&self) {
@@ -379,7 +440,16 @@ pub struct Layers {
     /// Per cloud: texture, and its box around the cloud's middle (x, y, w, h).
     clouds: Vec<(gtk::gdk::Texture, gtk::graphene::Rect)>,
     drop: Option<(gtk::gdk::Texture, gtk::graphene::Rect)>,
+    /// A white disc in [DOTS] strengths (stars, snowflakes). As a texture: a clipped colour for each of 40
+    /// dots cost twice as much as everything else in the frame.
+    dots: Vec<gtk::gdk::Texture>,
 }
+
+/// Strengths of a dot, 1/DOTS to 1.
+const DOTS: usize = 24;
+/// The dot texture's radius, and its margin.
+const DOT_R: f64 = 3.0;
+const DOT_M: f64 = 1.0;
 
 /// Draws `w`×`h` (logical px) with cairo at `scale` into a texture; `ox`, `oy`: where (0, 0) of the
 /// drawing is in it.
@@ -396,6 +466,12 @@ fn texture(w: f64, h: f64, scale: i32, draw: impl FnOnce(&Context)) -> Option<gt
     let stride = surf.stride() as usize;
     let data = surf.data().ok()?.to_vec();
     Some(gtk::gdk::MemoryTexture::new(pw, ph, gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied, &glib::Bytes::from_owned(data), stride).upcast())
+}
+
+/// Lightning lights up the sky at `t` seconds.
+fn flash(cond: Cond, t: f64) -> bool {
+    let p = frac(t / 6.5);
+    matches!(cond, Cond::Thunder | Cond::Hail) && (p < 0.04 || (0.07..0.09).contains(&p))
 }
 
 /// How many clouds drift over the sky.
@@ -425,16 +501,19 @@ impl SkyBg {
             return;
         }
         let cond = imp.cond.get();
-        // Rain, snow and lightning move fast and get 17 frames a second; drifting clouds, twinkling
-        // stars and the sun's glow look the same at 10. (Every frame is a whole frame of the window
+        // (Every frame is a whole frame of the window
         // for GTK, about 5 ms of a small core on the phone, so the rate is what the animation costs:
         // at 17 a second, rain stays under a tenth of a small core.)
-        let fast = cond.is_wet() || cond.is_snowy() || matches!(cond, Cond::Thunder | Cond::Hail);
+        let ms = test_n("MS").unwrap_or(interval(cond));
+        let fast = ms < 100;
+        // Half a second without a frame.
+        let stalls = (500 / ms.max(1)).max(2) as u32;
         let start = glib::monotonic_time() - (imp.t.get() * 1_000_000.0) as i64;
         let weak = self.downgrade();
+        log("moves", self);
         // (frame counter at the last tick, ticks in a row that asked for a frame and got none)
         let stalled = Cell::new((-1i64, 0u32));
-        let id = glib::timeout_add_local(std::time::Duration::from_millis(if fast { 60 } else { 100 }), move || {
+        let id = glib::timeout_add_local(std::time::Duration::from_millis(ms), move || {
             let Some(d) = weak.upgrade() else { return glib::ControlFlow::Break };
             let imp = d.imp();
             let now = glib::monotonic_time();
@@ -452,14 +531,23 @@ impl SkyBg {
                 let (last, n) = stalled.get();
                 let n = if counter == last { n + 1 } else { 0 };
                 stalled.set((counter, n));
-                if n >= if fast { 8 } else { 5 } {
+                if n >= stalls {
+                    log("no frames", &d);
                     imp.timer.take();
                     d.add_tick_callback(|d, _| {
+                        touched();
                         d.start();
                         glib::ControlFlow::Break
                     });
                     return glib::ControlFlow::Break;
                 }
+            }
+            // Nobody touched the phone for a while: rest here (never in the middle of a flash).
+            if now - LAST_TOUCH.with(|t| t.get()) > test_n("REST").map_or(REST_US, |s| s as i64 * 1_000_000) && !flash(cond, imp.t.get()) {
+                log("rests", &d);
+                imp.timer.take();
+                imp.resting.set(true);
+                return glib::ControlFlow::Break;
             }
             let n = imp.frame.get() + 1;
             imp.frame.set(n);
@@ -521,7 +609,22 @@ impl SkyBg {
                     Some((tex, rect))
                 })
                 .flatten();
-            imp.layers.replace(Some(Layers { scale, clouds, drop }));
+            let night = !imp.day.get() && matches!(cond, Cond::Clear | Cond::MostlyClear | Cond::PartlyCloudy);
+            let dots = if night || cond.is_snowy() {
+                let side = 2.0 * (DOT_R + DOT_M);
+                (1..=DOTS)
+                    .filter_map(|n| {
+                        texture(side, side, scale, |cr| {
+                            set(cr, white, n as f64 / DOTS as f64);
+                            cr.arc(side / 2.0, side / 2.0, DOT_R, 0.0, 2.0 * PI);
+                            let _ = cr.fill();
+                        })
+                    })
+                    .collect()
+            } else {
+                vec![]
+            };
+            imp.layers.replace(Some(Layers { scale, clouds, drop, dots }));
         }
         imp.layers.borrow()
     }
@@ -529,7 +632,7 @@ impl SkyBg {
     fn paint_nodes(&self, s: &gtk::Snapshot) {
         use gtk::gdk::RGBA;
         use gtk::graphene::{Point, Rect};
-        use gtk::gsk::{ColorStop, RoundedRect};
+        use gtk::gsk::ColorStop;
         let imp = self.imp();
         let (cond, day, t) = (imp.cond.get(), imp.day.get(), imp.t.get());
         let (w, h) = (self.width() as f64, self.height() as f64);
@@ -541,20 +644,23 @@ impl SkyBg {
         let (top, bottom) = gradient(cond, day);
         s.append_linear_gradient(&all, &Point::new(0.0, 0.0), &Point::new(0.0, h as f32), &[ColorStop::new(0.0, rgba(top, 1.0)), ColorStop::new(1.0, rgba(bottom, 1.0))]);
         let white = (1.0, 1.0, 1.0);
-        let dot = |x: f64, y: f64, r: f64, c: RGBA| {
-            let b = Rect::new((x - r) as f32, (y - r) as f32, (2.0 * r) as f32, (2.0 * r) as f32);
-            s.push_rounded_clip(&RoundedRect::from_rect(b, r as f32));
-            s.append_color(&c, &b);
-            s.pop();
+        let layers = self.layers();
+        let Some(layers) = layers.as_ref() else { return };
+        let dot = |x: f64, y: f64, r: f64, a: f64| {
+            let n = ((a * DOTS as f64).round() as usize).clamp(1, DOTS);
+            if let Some(tex) = layers.dots.get(n - 1) {
+                let r = r * (DOT_R + DOT_M) / DOT_R;
+                s.append_texture(tex, &Rect::new((x - r) as f32, (y - r) as f32, (2.0 * r) as f32, (2.0 * r) as f32));
+            }
         };
         // Clear night: stars.
         if !day && matches!(cond, Cond::Clear | Cond::MostlyClear | Cond::PartlyCloudy) {
-            for i in 0..40 {
+            for i in 0..test_n("STARS").unwrap_or(40) {
                 let fi = i as f64;
                 let x = frac(fi * 0.618_034 + 0.13) * w;
                 let y = frac(fi * 0.414_214 + 0.07) * h * 0.85;
                 let a = 0.35 + 0.45 * (0.5 + 0.5 * (t * (0.8 + frac(fi * 0.37)) + fi).sin());
-                dot(x, y, 0.8 + frac(fi * 0.73) * 0.9, rgba(white, a));
+                dot(x, y, 0.8 + frac(fi * 0.73) * 0.9, a);
             }
         }
         // Clear day: the sun's glow in the corner.
@@ -564,8 +670,6 @@ impl SkyBg {
             let glow = RGBA::new(1.0, 0.92, 0.6, 0.55);
             s.append_radial_gradient(&all, &Point::new(cx as f32, cy as f32), r, r, 0.0, 1.0, &[ColorStop::new(0.0, glow), ColorStop::new(1.0, RGBA::new(1.0, 0.92, 0.6, 0.0))]);
         }
-        let layers = self.layers();
-        let Some(layers) = layers.as_ref() else { return };
         // Clouds drifting by.
         for (i, (tex, rect)) in layers.clouds.iter().enumerate() {
             let fi = i as f64;
@@ -606,15 +710,12 @@ impl SkyBg {
                 let fi = i as f64;
                 let y = frac(fi * 0.271 + t * (0.08 + frac(fi * 0.37) * 0.07)) * (h + 10.0) - 5.0;
                 let x = frac(fi * 0.618_034) * w + 8.0 * (t * 0.8 + fi).sin();
-                dot(x, y, 1.4 + frac(fi * 0.53) * 1.6, rgba(white, 0.75));
+                dot(x, y, 1.4 + frac(fi * 0.53) * 1.6, 0.75);
             }
         }
         // Lightning: a short flash every few seconds.
-        if matches!(cond, Cond::Thunder | Cond::Hail) {
-            let p = frac(t / 6.5);
-            if p < 0.04 || (0.07..0.09).contains(&p) {
-                s.append_color(&rgba(white, 0.28), &all);
-            }
+        if flash(cond, t) {
+            s.append_color(&rgba(white, 0.28), &all);
         }
     }
 }

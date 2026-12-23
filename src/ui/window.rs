@@ -52,10 +52,18 @@ impl Window {
         win.connect_is_active_notify(|w| {
             if w.is_active() {
                 crate::ui::lock::on_foreground();
+                crate::ui::sky::touched();
             } else {
                 crate::ui::lock::on_background();
             }
         });
+        // Any touch or key: a sky that came to rest moves again.
+        let any = gtk::EventControllerLegacy::builder().propagation_phase(gtk::PropagationPhase::Capture).build();
+        any.connect_event(|_, _| {
+            crate::ui::sky::touched();
+            gtk::glib::Propagation::Proceed
+        });
+        win.add_controller(any);
         // Closed screens are freed (release.rs).
         crate::ui::release::watch(&win, &nav);
         let this = Self(Rc::new(Inner { win, nav, toasts, tabs: RefCell::new(None), root: RefCell::new(String::new()) }));
