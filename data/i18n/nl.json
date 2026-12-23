@@ -388,5 +388,6 @@
 "{n} weather warning": "{n} weerwaarschuwing",
 "{n} weather warnings": "{n} weerwaarschuwingen",
 "{n}-day forecast": "Verwachting voor {n} dagen",
-"{percent} lit": "{percent} verlicht"
+"{percent} lit": "{percent} verlicht",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw."
 }

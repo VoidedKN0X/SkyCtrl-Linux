@@ -388,5 +388,6 @@
 "{n} weather warning": "{n} Wetterwarnung",
 "{n} weather warnings": "{n} Wetterwarnungen",
 "{n}-day forecast": "{n}-Tage-Vorhersage",
-"{percent} lit": "{percent} beleuchtet"
+"{percent} lit": "{percent} beleuchtet",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal."
 }

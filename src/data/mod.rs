@@ -5,4 +5,5 @@ pub mod keys;
 pub mod lock;
 pub mod places;
 pub mod prefs;
+pub mod reset;
 pub mod sealed;

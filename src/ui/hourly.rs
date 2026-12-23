@@ -70,7 +70,10 @@ pub fn chart_card(hours: Vec<Hour>, zone: &Zone) -> gtk::Box {
 pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Widget {
     let row = gtk::Box::new(gtk::Orientation::Vertical, 2);
     row.add_css_class("hour-row");
-    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    // Large text: a tighter row, and "feels 10°" on two lines. In one, the row was wider than the screen
+    // and stretched every tab past its edge (German, French).
+    let large = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 110_000);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, if large { 6 } else { 8 });
     let label = if h.time <= now { t("Now").to_string() } else { time::clock(zone, h.time) };
     let when = gtk::Label::builder().label(label).width_chars(6).xalign(0.0).css_classes(["day-name", "numeric"]).build();
     if when.label().chars().count() > 6 {
@@ -83,7 +86,7 @@ pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Wid
     let mid = gtk::Box::new(gtk::Orientation::Vertical, 0);
     mid.set_hexpand(true);
     // "Partiellement nuageux" takes two lines rather than losing its end.
-    mid.append(&gtk::Label::builder().label(h.cond.name()).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    mid.append(&gtk::Label::builder().label(h.cond.name()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build());
     let mut bits: Vec<String> = vec![];
     if let Some(p) = h.precip_prob {
         bits.push(f("Rain {chance}", &[("chance", &units::percent(p))]));
@@ -100,7 +103,9 @@ pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Wid
     let temps = gtk::Box::new(gtk::Orientation::Vertical, 0);
     temps.append(&gtk::Label::builder().label(units::temp(h.temp)).xalign(1.0).css_classes(["day-max"]).build());
     if let Some(fl) = h.feels {
-        temps.append(&gtk::Label::builder().label(f("feels {temp}", &[("temp", &units::temp(fl))])).xalign(1.0).css_classes(["tile-sub"]).build());
+        let feels = f("feels {temp}", &[("temp", &units::temp(fl))]);
+        let feels = if large { feels.replacen(' ', "\n", 1) } else { feels };
+        temps.append(&gtk::Label::builder().label(feels).xalign(1.0).justify(gtk::Justification::Right).css_classes(["tile-sub"]).build());
     }
     cols.add(1, &temps);
     top.append(&temps);

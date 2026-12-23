@@ -388,5 +388,6 @@
 "{n} weather warning": "{n} avertissement météo",
 "{n} weather warnings": "{n} avertissements météo",
 "{n}-day forecast": "Prévisions sur {n} jours",
-"{percent} lit": "{percent} éclairée"
+"{percent} lit": "{percent} éclairée",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez."
 }
