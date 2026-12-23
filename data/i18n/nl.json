@@ -30,7 +30,6 @@
 "Ask for an app PIN (and optionally your fingerprint) when opening SkyCtrl": "Vraag een app-pincode (en eventueel je vingerafdruk) bij het openen van SkyCtrl",
 "At": "Om",
 "At least {a0} digits, different from your phone's PIN.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon.",
-"At least {a0} digits, different from your phone's PIN. If you forget it, SkyCtrl will have to remove your places.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon. Vergeet je hem, dan moet SkyCtrl je plaatsen verwijderen.",
 "At least {a0} digits, separate from your phone's PIN": "Minstens {a0} cijfers, los van de pincode van je telefoon",
 "Aug": "aug",
 "Back": "Terug",
@@ -239,7 +238,6 @@
 "Refresh to get a new forecast.": "Vernieuw voor een nieuwe verwachting.",
 "Refresh to get it, or try again later.": "Vernieuw om ze op te halen, of probeer het later opnieuw.",
 "Remove": "Verwijderen",
-"Remove places and reset": "Plaatsen verwijderen en resetten",
 "Remove {place}?": "{place} verwijderen?",
 "Rename": "Naam wijzigen",
 "Replaces your places and settings, after you confirm": "Vervangt je plaatsen en instellingen, nadat je bevestigt",
@@ -286,7 +284,6 @@
 "Support SkyCtrl": "Steun SkyCtrl",
 "Temperature": "Temperatuur",
 "That isn't a SkyCtrl backup": "Dat is geen back-up van SkyCtrl",
-"The PIN can't be recovered. SkyCtrl will remove your places and turn the app lock off; your settings stay. If your phone has a fingerprint set up, you'll confirm with it first.": "De pincode kan niet hersteld worden. SkyCtrl verwijdert je plaatsen en zet de app-vergrendeling uit; je instellingen blijven. Heeft je telefoon een vingerafdruk ingesteld, dan bevestig je eerst daarmee.",
 "The PINs didn't match. Start again.": "De pincodes kwamen niet overeen. Begin opnieuw.",
 "The air is fair. Fine for being outside.": "De lucht is redelijk. Prima om buiten te zijn.",
 "The air is good. Enjoy being outside.": "De lucht is goed. Geniet van buiten.",
@@ -389,5 +386,11 @@
 "{n} weather warnings": "{n} weerwaarschuwingen",
 "{n}-day forecast": "Verwachting voor {n} dagen",
 "{percent} lit": "{percent} verlicht",
-"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw."
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, SkyCtrl erases:\n\n• your places and their saved forecasts\n• which warnings and forecasts you were told about\n• SkyCtrl's other settings\n\nSkyCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "De pincode kan niet worden hersteld. De app-vergrendeling kan alleen weg samen met alles wat ze beschermt. Op deze telefoon wist SkyCtrl:\n\n• je plaatsen en hun bewaarde verwachtingen\n• welke waarschuwingen en verwachtingen je al kreeg\n• de andere instellingen van SkyCtrl\n\nDaarna start SkyCtrl opnieuw, alsof het net geïnstalleerd is. Je bevestigt eerst met het wachtwoord van je telefoon.",
+"This can't be undone. SkyCtrl starts again, as if it was just installed.": "Dit kan niet ongedaan gemaakt worden. SkyCtrl start opnieuw, alsof het net geïnstalleerd is.",
+"Erase it for good?": "Definitief wissen?",
+"Erase everything": "Alles wissen",
+"Continue": "Doorgaan",
+"At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in SkyCtrl.": "Minstens {a0} cijfers, anders dan de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in SkyCtrl te wissen."
 }

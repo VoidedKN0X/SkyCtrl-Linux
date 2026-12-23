@@ -30,6 +30,8 @@ thread_local! {
     static HELD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
     static TIMER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
     static CHECKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// NtfyCtrl woke SkyCtrl while a check was running: these keep it going until one more is done.
+    static WAITING: RefCell<Vec<crate::ntfyctrl::Work>> = const { RefCell::new(Vec::new()) };
     /// Keeps the weather watcher alive (watchers live as long as a widget).
     static ANCHOR: RefCell<Option<gtk::Label>> = const { RefCell::new(None) };
     static SENT: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
@@ -173,17 +175,9 @@ fn registration(p: &prefs::Prefs) -> crate::ntfyctrl::Registration {
 /// NtfyCtrl woke SkyCtrl (without a window when it wasn't running): one check, then the process
 /// is let go again.
 pub fn on_wake(_trigger: crate::ntfyctrl::Trigger, work: crate::ntfyctrl::Work) {
-    if CHECKING.with(|c| c.replace(true)) {
-        // A check is running already; it is the same one.
-        work.finish();
-        return;
-    }
-    rt::spawn_local(async move {
-        run_check(false).await;
-        CHECKING.with(|c| c.set(false));
-        schedule();
-        work.finish();
-    });
+    WAITING.with(|w| w.borrow_mut().push(work));
+    // When a check is running already, another follows it (`run_checks`), for what falls due only now.
+    check(false);
 }
 
 fn any_notifications(p: &prefs::Prefs) -> bool {
@@ -324,10 +318,22 @@ pub fn check(test: bool) {
         return;
     }
     rt::spawn_local(async move {
-        run_check(test).await;
+        run_checks(test).await;
         CHECKING.with(|c| c.set(false));
         schedule();
     });
+}
+
+/// A check, and another one for whoever asked while it ran.
+async fn run_checks(test: bool) {
+    loop {
+        let served = WAITING.with(|w| std::mem::take(&mut *w.borrow_mut()));
+        run_check(test).await;
+        drop(served);
+        if WAITING.with(|w| w.borrow().is_empty()) {
+            return;
+        }
+    }
 }
 
 async fn run_check(test: bool) {

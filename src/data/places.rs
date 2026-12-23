@@ -157,16 +157,6 @@ pub fn get() -> Places {
     p
 }
 
-/// "Forgot PIN?": the file goes, also when the keyring doesn't answer and it can't be opened now
-/// (it would come back with the lock off once the keyring does). False when it is still there.
-pub fn erase() -> bool {
-    crate::data::sealed::delete(&path());
-    let gone = !path().exists();
-    LOCKED.with(|l| l.set(None));
-    update(|p| *p = Places::default());
-    gone
-}
-
 pub fn update(f: impl FnOnce(&mut Places)) -> Places {
     let mut p = get();
     f(&mut p);
