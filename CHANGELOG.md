@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.9 (2026-12-23)
+
+Pages no longer run off the right edge with large text. "Forgot PIN?" deletes your places first and takes the app lock off last; if it is interrupted, SkyCtrl finishes it at the next start.
+
 ## v1.0.8 (2026-12-22)
 
 Clearer icons for air quality and pressure, long weather names in the hourly list stay whole on two lines, and the day's name in the hourly chart no longer runs into an icon.

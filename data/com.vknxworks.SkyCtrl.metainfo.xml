@@ -62,6 +62,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.9" date="2026-12-23">
+      <description>
+        <p>Pages no longer run off the right edge with large text. "Forgot PIN?" deletes your places first and takes the app lock off last; if it is interrupted, SkyCtrl finishes it at the next start.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.9</url>
+    </release>
     <release version="1.0.8" date="2026-12-22">
       <description>
         <p>Clearer icons for air quality and pressure, long weather names in the hourly list stay whole on two lines, and the day's name in the hourly chart no longer runs into an icon.</p>
