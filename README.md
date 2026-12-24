@@ -95,8 +95,8 @@ Phosh phone:
 
 Then unpack the release tarball and run its installer (no root, installs into `~/.local`):
 
-    tar -xzf SkyCtrl-Linux-1.0.0-aarch64-alpine.tar.gz
-    sh SkyCtrl-Linux-1.0.0-aarch64-alpine/install.sh
+    tar -xzf SkyCtrl-Linux-<version>-aarch64-alpine.tar.gz
+    sh SkyCtrl-Linux-<version>-aarch64-alpine/install.sh
 
 ## Built by GitHub
 

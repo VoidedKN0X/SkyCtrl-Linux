@@ -13,15 +13,42 @@
   </developer>
   <description>
     <p>SkyCtrl is a weather app that needs no account or key: it talks straight to public weather services and sends them only the places you look at. It is meant as a replacement for Breezy Weather on a Phosh phone.</p>
+    <p xml:lang="nl">SkyCtrl is een weerapp zonder account of sleutel: het praat rechtstreeks met openbare weerdiensten en stuurt die alleen de plaatsen die je bekijkt. Het is bedoeld als vervanger van Breezy Weather op een Phosh-telefoon.</p>
+    <p xml:lang="fr">SkyCtrl est une app météo sans compte ni clé : elle parle directement aux services météo publics et ne leur envoie que les lieux que vous regardez. Elle est pensée pour remplacer Breezy Weather sur un téléphone Phosh.</p>
+    <p xml:lang="de">SkyCtrl ist eine Wetter-App ohne Konto oder Schlüssel: Sie spricht direkt mit öffentlichen Wetterdiensten und schickt ihnen nur die Orte, die du ansiehst. Gedacht ist sie als Ersatz für Breezy Weather auf einem Phosh-Telefon.</p>
     <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <p xml:lang="nl">Rechtstreeks in Rust geschreven met GTK 4 en libadwaita, voor postmarketOS en andere Linux-telefoons met Phosh: geen Android-runtime, geen emulatie, geen webweergave.</p>
+    <p xml:lang="fr">Écrit nativement en Rust avec GTK 4 et libadwaita pour postmarketOS et les autres téléphones Linux avec Phosh : ni environnement Android, ni émulation, ni vue web.</p>
+    <p xml:lang="de">Nativ in Rust mit GTK 4 und libadwaita geschrieben, für postmarketOS und andere Linux-Telefone mit Phosh: keine Android-Laufzeit, keine Emulation, keine Webansicht.</p>
     <ul>
       <li>Your places and your current location</li>
+      <li xml:lang="nl">Je plaatsen en je huidige locatie</li>
+      <li xml:lang="fr">Vos lieux et votre position actuelle</li>
+      <li xml:lang="de">Deine Orte und dein aktueller Standort</li>
       <li>Choice of weather sources</li>
+      <li xml:lang="nl">Keuze uit weerbronnen</li>
+      <li xml:lang="fr">Choix des sources météo</li>
+      <li xml:lang="de">Auswahl an Wetterquellen</li>
       <li>Today, hourly and daily forecasts</li>
+      <li xml:lang="nl">Verwachting voor vandaag, per uur en per dag</li>
+      <li xml:lang="fr">Prévisions du jour, par heure et par jour</li>
+      <li xml:lang="de">Vorhersage für heute, nach Stunden und Tagen</li>
       <li>Air quality and pollen, sun and moon</li>
+      <li xml:lang="nl">Luchtkwaliteit en pollen, zon en maan</li>
+      <li xml:lang="fr">Qualité de l'air et pollen, soleil et lune</li>
+      <li xml:lang="de">Luftqualität und Pollen, Sonne und Mond</li>
       <li>Weather warnings and notifications</li>
+      <li xml:lang="nl">Weerwaarschuwingen en meldingen</li>
+      <li xml:lang="fr">Alertes météo et notifications</li>
+      <li xml:lang="de">Wetterwarnungen und Benachrichtigungen</li>
       <li>Works offline with the last forecast</li>
+      <li xml:lang="nl">Werkt offline met de laatste verwachting</li>
+      <li xml:lang="fr">Fonctionne hors ligne avec les dernières prévisions</li>
+      <li xml:lang="de">Funktioniert offline mit der letzten Vorhersage</li>
       <li>Animated backgrounds</li>
+      <li xml:lang="nl">Bewegende achtergronden</li>
+      <li xml:lang="fr">Arrière-plans animés</li>
+      <li xml:lang="de">Animierte Hintergründe</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.SkyCtrl.desktop</launchable>
