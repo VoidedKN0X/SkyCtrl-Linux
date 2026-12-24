@@ -89,6 +89,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.13" date="2026-12-24">
+      <description>
+        <p>The chance of rain can be read in light mode. After wrong PINs, a wait that is over no longer starts again when you open SkyCtrl again; one that is still running goes on. If the phone's keyring doesn't answer, SkyCtrl says so instead of counting your PIN as wrong.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.13</url>
+    </release>
     <release version="1.0.12" date="2026-12-24">
       <description>
         <p>The app now rests while it is locked: about 0.1 instead of 2 wake-ups a second (measured three times on a Fairphone 6).</p>

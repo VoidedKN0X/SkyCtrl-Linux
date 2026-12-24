@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-24)
+
+The chance of rain can be read in light mode. After wrong PINs, a wait that is over no longer starts again when you open SkyCtrl again; one that is still running goes on. If the phone's keyring doesn't answer, SkyCtrl says so instead of counting your PIN as wrong.
+
 ## v1.0.12 (2026-12-24)
 
 The app now rests while it is locked: about 0.1 instead of 2 wake-ups a second (measured three times on a Fairphone 6).

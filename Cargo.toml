@@ -1,6 +1,6 @@
 [package]
 name = "skyctrl"
-version = "1.0.12"
+version = "1.0.13"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "SkyCtrl for Linux phones: weather for your places, with forecasts, air quality, pollen and alerts (GTK4/libadwaita)"
