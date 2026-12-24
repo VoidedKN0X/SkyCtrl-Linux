@@ -57,6 +57,12 @@ fn accent() -> C {
     (p.accent_text.0 as f64, p.accent_text.1 as f64, p.accent_text.2 as f64)
 }
 
+/// The chance of rain as text.
+fn rain_text() -> C {
+    let c = crate::theme::palette().rain_text;
+    (c.0 as f64, c.1 as f64, c.2 as f64)
+}
+
 const RAIN: C = (0.376, 0.647, 0.98);
 const GUST: C = (0.58, 0.64, 0.72);
 
@@ -165,7 +171,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                 crate::ui::sky::art_on_card(cr, hr.cond, hr.day, x - 13.0, 12.0, 26.0);
             }
             if let Some(p) = hr.precip_prob.filter(|p| *p >= 10.0 && kind != Kind::Precip) {
-                text_c(cr, w, &units::percent(p), x, bottom + 22.0, 8.0, false, RAIN, 1.0);
+                text_c(cr, w, &units::percent(p), x, bottom + 22.0, 8.0, false, rain_text(), 1.0);
             }
         }
         let vals: Vec<f64> = hours

@@ -130,7 +130,7 @@ button.place-switch { padding: 2px 8px; min-height: 0; border-radius: 14px; }
 /* The next 24 hours. */
 .hour-label { font-size: 9pt; color: var(--ctrl-muted); font-feature-settings: "tnum"; }
 .hour-temp { font-size: 12pt; font-weight: 600; font-feature-settings: "tnum"; }
-.hour-rain { font-size: 8.25pt; font-weight: 600; color: #60A5FA; font-feature-settings: "tnum"; min-height: 14px; }
+.hour-rain { font-size: 8.25pt; font-weight: 600; color: var(--ctrl-rain-text); font-feature-settings: "tnum"; min-height: 14px; }
 /* Days. */
 .day-row { padding: 2px 4px; min-height: 44px; }
 .day-name { font-weight: 600; }

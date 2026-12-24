@@ -122,6 +122,12 @@ impl Tonal {
     }
 }
 
+/// The chance of rain as text: the bars' blue in dark mode; that is too pale to read on a light card
+/// (about 2:1), so a deeper blue there.
+fn rain_text(dark: bool) -> Rgb {
+    rgb(if dark { 0x60A5FA } else { 0x1D4ED8 })
+}
+
 /// The colours in use now, for what is drawn in code (the hero ring, route lines and maps).
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code)]
@@ -133,6 +139,8 @@ pub struct Palette {
     pub accent_text: Rgb,
     /// The ring's track (CtrlHeroRing).
     pub ring_track: Rgb,
+    /// The chance of rain as text ([rain_text]).
+    pub rain_text: Rgb,
 }
 
 thread_local! {
@@ -157,7 +165,7 @@ fn seed() -> (Rgb, bool) {
 }
 
 pub fn palette() -> Palette {
-    CURRENT.with(|c| c.get()).unwrap_or(Palette { dark: true, accent: SEED, accent_text: SEED, ring_track: rgb(0x16171B) })
+    CURRENT.with(|c| c.get()).unwrap_or(Palette { dark: true, accent: SEED, accent_text: SEED, ring_track: rgb(0x16171B), rain_text: rain_text(true) })
 }
 
 /// Draws [w] again whenever the palette changes (it reads [palette] in its draw function).
@@ -241,6 +249,7 @@ fn css(dark: bool, black: bool) -> (String, Palette) {
   --ctrl-pin-empty: {highest};
   --ctrl-warning: {warning};
   --ctrl-ok: {ok};
+  --ctrl-rain-text: {rain_text};
   --ctrl-error-container: {error_container};
   --ctrl-on-error-container: {on_error_container};
 }}
@@ -263,8 +272,9 @@ fn css(dark: bool, black: bool) -> (String, Palette) {
         on_error_container = on_error_container.hex(),
         warning = warning.hex(),
         ok = ok.hex(),
+        rain_text = rain_text(dark).hex(),
     );
-    (css, Palette { dark, accent, accent_text: t.primary, ring_track })
+    (css, Palette { dark, accent, accent_text: t.primary, ring_track, rain_text: rain_text(dark) })
 }
 
 fn load_palette() {
@@ -344,5 +354,28 @@ mod tests {
         assert!(l.background.0 > 0.95);
         assert_eq!(l.on_primary.hex(), "#FFFFFF");
         assert_eq!(SEED.hex(), "#C084FC");
+    }
+
+    /// WCAG's contrast between two colours, 1 to 21.
+    fn contrast(a: Rgb, b: Rgb) -> f32 {
+        let lin = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        let lum = |c: Rgb| 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2);
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn the_chance_of_rain_can_be_read() {
+        assert_eq!(rain_text(true).hex(), "#60A5FA");
+        for dark in [true, false] {
+            // Any wallpaper's hue.
+            for h in (0..360).step_by(5) {
+                let t = Tonal::from_seed(hsl(h as f32, 0.8, 0.5), dark);
+                for bg in [t.background, t.surface, t.raised] {
+                    let c = rain_text(dark);
+                    assert!(contrast(c, bg) >= 4.5, "{} on {} (hue {h}, dark {dark}): {}", c.hex(), bg.hex(), contrast(c, bg));
+                }
+            }
+        }
     }
 }
