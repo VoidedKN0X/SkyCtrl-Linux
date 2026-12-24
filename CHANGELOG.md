@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-24)
+
+The app now rests while it is locked: about 0.1 instead of 2 wake-ups a second (measured three times on a Fairphone 6).
+
 ## v1.0.11 (2026-12-23)
 
 "Forgot PIN?" now erases everything SkyCtrl keeps on this phone and says exactly what goes, as on Android; cut off halfway, it finishes at the next start. The daily forecast is no longer lost when NtfyCtrl (1.0.9 or older) wakes SkyCtrl just before its time.
