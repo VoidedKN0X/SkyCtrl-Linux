@@ -11,11 +11,13 @@
 //!   Ctrl apps do.
 //! - A sealed file is never written over while it can't be opened: when the keyring can't be
 //!   reached, [read] says [Read::Locked] and the caller writes nothing; when the keyring answers
-//!   but its key doesn't open the file (the key is gone, or the file is damaged), the file is moved
-//!   aside as `<name>.unreadable` and a new one starts.
+//!   but its key doesn't open the file (the key is gone, or the file is damaged), a copy of it is
+//!   kept first and a new one starts (intact.rs).
 //! - Every write goes through a temporary file, a sync and a rename.
 
+use crate::intact;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use rand::RngCore;
@@ -62,43 +64,18 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(format!("{}{suffix}", path.file_name().and_then(|n| n.to_str()).unwrap_or("file")))
 }
 
-/// Replaces [path] in one step with [bytes], readable only by you.
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
-    if let Some(d) = path.parent() {
-        if !d.exists() {
-            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(d)?;
-        }
-    }
-    let tmp = sibling(path, ".tmp");
-    let r = (|| {
-        let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
-        // A leftover from an older version keeps its mode on open: make it private too.
-        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        std::fs::rename(&tmp, path)
-    })();
-    if r.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    r
-}
-
 /// Reads [path]. An ordinary file is sealed in place when the keyring answers (the move from
 /// earlier versions); see the rules at the top for a sealed file that can't be opened.
 pub fn read(path: &Path) -> Read {
-    let Ok(bytes) = std::fs::read(path) else { return Read::Missing };
+    let bytes = match intact::bytes(path) {
+        Ok(Some(b)) => b,
+        Ok(None) => return Read::Missing,
+        // (It is there, but can't be read now.)
+        Err(_) => return Read::Locked,
+    };
     if !is_sealed(&bytes) {
-        if !bytes.is_empty() {
-            if let Some(k) = key() {
-                let sealed = seal(&k, &bytes);
-                // Only a copy that opens again takes the ordinary file's place.
-                if open(&k, &sealed).as_deref() == Some(&bytes[..]) {
-                    let _ = write_atomic(path, &sealed);
-                }
-            }
+        if let Some(k) = key() {
+            seal_in_place(path, &k);
         }
         return Read::Data(bytes);
     }
@@ -107,24 +84,74 @@ pub fn read(path: &Path) -> Read {
     let Some(k) = key() else { return Read::Locked };
     match open(&k, &bytes) {
         Some(plain) => Read::Data(plain),
-        None => {
-            let mut aside = sibling(path, ".unreadable");
-            if aside.exists() {
-                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-                aside = sibling(path, &format!(".unreadable.{now}"));
-            }
-            if std::fs::rename(path, &aside).is_ok() { Read::Missing } else { Read::Locked }
-        }
+        // A copy is kept first; without one it stays as it is.
+        None => match intact::damaged(path) {
+            intact::State::Damaged => Read::Missing,
+            _ => Read::Locked,
+        },
     }
 }
 
-/// Replaces [path] with [plain], sealed (as it is without a keyring). Callers don't call this after
-/// [Read::Locked].
-pub fn write(path: &Path, plain: &[u8]) -> std::io::Result<()> {
-    match key() {
-        Some(k) => write_atomic(path, &seal(&k, plain)),
-        None => write_atomic(path, plain),
+/// One write at a time: sealing a file afterwards never puts an older one back.
+static WRITING: Mutex<()> = Mutex::new(());
+
+/// The ordinary file [path] becomes a sealed one. False: it is still an ordinary one.
+fn seal_in_place(path: &Path, key: &[u8; 32]) -> bool {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+    };
+    if is_sealed(&bytes) || bytes.is_empty() {
+        return true;
     }
+    let sealed = seal(key, &bytes);
+    // Only a copy that opens again takes the ordinary file's place.
+    open(key, &sealed).as_deref() == Some(&bytes[..]) && intact::write(path, &sealed).is_ok()
+}
+
+/// Replaces [path] with [plain], sealed. While the keyring is silent it is written as it is (only you can read it),
+/// and sealed as soon as the keyring answers. Callers don't call this after [Read::Locked].
+pub fn write(path: &Path, plain: &[u8]) -> std::io::Result<()> {
+    let key = key();
+    {
+        let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        match &key {
+            Some(k) => intact::write(path, &seal(k, plain))?,
+            None => intact::write(path, plain)?,
+        }
+    }
+    if key.is_none() {
+        seal_later(path);
+    }
+    Ok(())
+}
+
+/// Asks the keyring again while files wait to be sealed: after half a minute, then less often, up to every five
+/// minutes. (One still waiting when the app closes is sealed the next time it's read.)
+fn seal_later(path: &Path) {
+    static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
+    let mut w = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+    if w.iter().any(|p| p == path) {
+        return;
+    }
+    w.push(path.to_path_buf());
+    if w.len() > 1 || cfg!(test) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut pause = 31;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(pause));
+            pause = (pause * 2).min(300);
+            let Some(k) = key() else { continue };
+            let mut w = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+            w.retain(|p| !seal_in_place(p, &k));
+            if w.is_empty() {
+                return;
+            }
+        }
+    });
 }
 
 /// Removes [path] and what was set aside next to it (Clear, Forgot PIN).
@@ -165,26 +192,84 @@ fn key() -> Option<[u8; 32]> {
     TEST_KEY.with(|k| k.get())
 }
 
-/// The data key, made the first time it's needed. None when the keyring can't be reached; that
-/// isn't asked again for half a minute, so a keyring that doesn't answer can't stall every read.
+/// Nobody waits longer than this for the keyring (it may be asking for its password).
+#[cfg(not(test))]
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(2);
+
+#[cfg(not(test))]
+struct Asked {
+    key: Option<[u8; 32]>,
+    /// The keyring is being asked since then.
+    since: Option<std::time::Instant>,
+    /// It didn't answer then.
+    refused: Option<std::time::Instant>,
+}
+
+#[cfg(not(test))]
+static ASKED: std::sync::Mutex<Asked> = std::sync::Mutex::new(Asked { key: None, since: None, refused: None });
+#[cfg(not(test))]
+static ANSWERED: std::sync::Condvar = std::sync::Condvar::new();
+
+/// The data key, made the first time it's needed. None when the keyring can't be reached (that isn't asked
+/// again for half a minute), or is still busy after [PATIENCE]: when the key does come, the places open.
 #[cfg(not(test))]
 fn key() -> Option<[u8; 32]> {
-    use std::time::{Duration, Instant};
-    static STATE: std::sync::Mutex<(Option<[u8; 32]>, Option<Instant>)> = std::sync::Mutex::new((None, None));
     // Test builds: SKYCTRL_NO_KEYRING=1 behaves as on a phone without a keyring (plain files).
     if hook!("SKYCTRL_NO_KEYRING").is_ok() {
         return None;
     }
-    let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    if s.0.is_some() {
-        return s.0;
+    let mut s = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    if s.key.is_none() && s.since.is_none() && s.refused.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(30)) {
+        s.since = Some(std::time::Instant::now());
+        std::thread::spawn(|| {
+            let k = fetch_key();
+            let mut s = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+            (s.key, s.since, s.refused) = (k, None, k.is_none().then(std::time::Instant::now));
+            drop(s);
+            ANSWERED.notify_all();
+            if k.is_some() {
+                gtk::glib::MainContext::default().invoke(super::places::opened);
+            } else {
+                keep_asking();
+            }
+        });
     }
-    if s.1.is_some_and(|t| t.elapsed() < Duration::from_secs(30)) {
-        return None;
+    loop {
+        if s.key.is_some() {
+            return s.key;
+        }
+        let left = PATIENCE.checked_sub(s.since?.elapsed())?;
+        s = ANSWERED.wait_timeout(s, left).unwrap_or_else(|e| e.into_inner()).0;
     }
-    s.0 = fetch_key();
-    s.1 = s.0.is_none().then(Instant::now);
-    s.0
+}
+
+/// Asks a keyring that didn't answer again: after half a minute, then less often, up to every five minutes.
+#[cfg(not(test))]
+fn keep_asking() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static ON: AtomicBool = AtomicBool::new(false);
+    if ON.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut pause = 31;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(pause));
+            if key().is_some() {
+                break;
+            }
+            pause = (pause * 2).min(300);
+        }
+        ON.store(false, Ordering::SeqCst);
+    });
+}
+
+/// The keyring hasn't given the data key (so far as it was asked).
+pub fn silent() -> bool {
+    #[cfg(test)]
+    return key().is_none();
+    #[cfg(not(test))]
+    return ASKED.lock().unwrap_or_else(|e| e.into_inner()).key.is_none();
 }
 
 /// From the keyring ([crate::data::keys]), made the first time.
@@ -257,14 +342,26 @@ mod tests {
         TEST_KEY.with(|k| k.set(None));
         assert_eq!(read(&p), Read::Locked);
         assert_eq!(std::fs::read(&p).unwrap(), sealed);
+        // Written in the open meanwhile, it is sealed afterwards; a sealed or missing one is left alone.
+        let q = d.join("b.json");
+        write(&q, b"open").unwrap();
+        assert_eq!(std::fs::read(&q).unwrap(), b"open");
+        assert!(seal_in_place(&q, &[7; 32]) && is_sealed(&std::fs::read(&q).unwrap()));
+        let once = std::fs::read(&q).unwrap();
+        assert!(seal_in_place(&q, &[7; 32]) && seal_in_place(&d.join("none"), &[7; 32]));
+        assert_eq!(std::fs::read(&q).unwrap(), once);
+        assert_eq!(std::fs::read_dir(&d).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".tmp")).count(), 0);
+        std::fs::remove_file(&q).unwrap();
         // The keyring answers with another key: set aside, a new file starts.
         TEST_KEY.with(|k| k.set(Some([8; 32])));
         assert_eq!(read(&p), Read::Missing);
-        assert!(!p.exists());
-        assert_eq!(std::fs::read(sibling(&p, ".unreadable")).unwrap(), sealed);
+        let kept: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("a.json.unreadable-")).collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(std::fs::read(kept[0].path()).unwrap(), sealed);
         write(&p, b"new").unwrap();
         assert_eq!(read(&p), Read::Data(b"new".to_vec()));
         delete(&p);
+        assert!(intact::forget(&d));
         assert!(std::fs::read_dir(&d).unwrap().next().is_none());
         std::fs::remove_dir_all(&d).ok();
     }

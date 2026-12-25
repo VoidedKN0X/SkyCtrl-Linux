@@ -91,6 +91,12 @@ pub fn scroll_hook(sc: &gtk::ScrolledWindow) {
 /// What the weather tabs show when there's nothing to show yet.
 pub fn placeholder(win: &Window, body: &gtk::Box) -> Option<(places::Place, Rc<Forecast>)> {
     let Some(place) = places::selected() else {
+        if let Some(why) = crate::ui::places::why_missing() {
+            let s = crate::ui::places::missing_page(win, why);
+            s.set_vexpand(true);
+            body.append(&s);
+            return None;
+        }
         let w = win.clone();
         let s = widgets::empty_with_button("mark-location-symbolic", t("No places yet"), Some(t("Search for a city to see its weather, or let SkyCtrl use where you are in Places.")), t("Add a place"), move || crate::ui::places::open_search(&w));
         s.set_vexpand(true);
@@ -209,10 +215,12 @@ fn alert_banner(win: &Window, a: &crate::model::Alert, zone: &Zone) -> gtk::Widg
 /// The current weather on its sky.
 fn hero(fc: &Forecast, now: i64) -> gtk::Widget {
     let c = &fc.current;
-    let overlay = gtk::Overlay::new();
+    // The texts lie over the sky in the same cell of a grid, so the card grows with large text. (An overlay gives them
+    // the height they need at their narrowest, and the last line fell off the card.)
+    let cell = gtk::Grid::new();
     let bg = sky::background(c.cond, c.day);
     bg.set_size_request(-1, 236);
-    overlay.set_child(Some(&bg));
+    cell.attach(&bg, 0, 0, 1, 1);
     let content = gtk::Box::new(gtk::Orientation::Vertical, 2);
     content.set_margin_start(22);
     content.set_margin_end(18);
@@ -222,8 +230,16 @@ fn hero(fc: &Forecast, now: i64) -> gtk::Widget {
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     let left = gtk::Box::new(gtk::Orientation::Vertical, 0);
     left.set_hexpand(true);
-    left.append(&gtk::Label::builder().label(units::temp(c.temp)).xalign(0.0).css_classes(["hero-temp"]).build());
-    left.append(&gtk::Label::builder().label(c.cond.name()).xalign(0.0).wrap(true).css_classes(["hero-cond"]).build());
+    let temp = gtk::Label::builder().label(units::temp(c.temp)).xalign(0.0).css_classes(["hero-temp"]).build();
+    // (The big number grows with the text size up to 1.3 times: "-23°" and the drawing next to it still fit then.)
+    let grown = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) as f64 / 98304.0;
+    if grown > 1.3 {
+        let a = gtk::pango::AttrList::new();
+        a.insert(gtk::pango::AttrFloat::new_scale(1.3 / grown));
+        temp.set_attributes(Some(&a));
+    }
+    left.append(&temp);
+    left.append(&gtk::Label::builder().label(c.cond.name()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["hero-cond"]).build());
     // The texts lie over the moving sky and have a soft shadow: kept as textures (flat.rs), they
     // aren't laid out and shadowed again for every frame of the sky, only blended over it.
     top.append(&crate::ui::flat::Flat::new(&left));
@@ -239,14 +255,14 @@ fn hero(fc: &Forecast, now: i64) -> gtk::Widget {
         if let Some(p) = d.precip_prob.filter(|p| *p >= 10.0) {
             s.push_str(&format!(" · {} {}", t("Rain"), units::percent(p)));
         }
-        lines.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).css_classes(["hero-line"]).build());
+        lines.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["hero-line"]).build());
     }
     content.append(&crate::ui::flat::Flat::new(&lines));
-    overlay.add_overlay(&content);
+    cell.attach(&content, 0, 0, 1, 1);
     let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
     frame.add_css_class("hero-sky");
     frame.set_overflow(gtk::Overflow::Hidden);
-    frame.append(&overlay);
+    frame.append(&cell);
     frame.set_margin_start(20);
     frame.set_margin_end(20);
     frame.set_margin_top(10);

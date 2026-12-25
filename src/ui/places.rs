@@ -111,7 +111,14 @@ fn render(win: &Window, body: &gtk::Box) {
     body.append(&g.root);
 
     let ps = places::get();
+    let why = why_missing();
+    if let Some(why) = why {
+        body.append(&missing_page(win, why));
+    }
     if ps.places.is_empty() {
+        if why.is_some() {
+            return;
+        }
         let w = win.clone();
         body.append(&widgets::empty_with_button("mark-location-symbolic", t("No places yet"), Some(t("Search for a city, a town or a village anywhere in the world.")), t("Add a place"), move || open_search(&w)));
         return;
@@ -131,6 +138,21 @@ fn render(win: &Window, body: &gtk::Box) {
     add.set_margin_end(20);
     add.set_margin_top(12);
     body.append(&add);
+}
+
+/// Says [why]. What can't come back by itself can be added again from here.
+pub fn missing_page(win: &Window, why: &str) -> adw::StatusPage {
+    let (icon, title) = ("mark-location-symbolic", t("Your places can't be shown"));
+    if places::locked() {
+        return widgets::empty(icon, title, Some(why));
+    }
+    let w = win.clone();
+    widgets::empty_with_button(icon, title, Some(why), t("Add a place"), move || open_search(&w))
+}
+
+/// Why your places aren't (all) in the list, when that isn't because you added none.
+pub fn why_missing() -> Option<&'static str> {
+    if places::locked() || places::get().places.is_empty() { crate::ui::backup_whole::why_empty(&places::path(), places::silent()) } else { None }
 }
 
 fn place_card(win: &Window, place: &Place, selected: bool, index: usize, count: usize) -> gtk::Widget {

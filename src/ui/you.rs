@@ -32,7 +32,9 @@ pub fn open(win: &Window) {
         let count = count.clone();
         move || {
             let n = places::get().places.len() as i64;
-            count.set_label(&format!("{} · {}", p("{n} place", "{n} places", n, &[]), crate::ui::home::source_name(&prefs::load().source)));
+            let source = crate::ui::home::source_name(&prefs::load().source);
+            // (No number while the places can't be read.)
+            count.set_label(&if crate::ui::places::why_missing().is_some() { source } else { format!("{} · {source}", p("{n} place", "{n} places", n, &[])) });
         }
     };
     fill_count();

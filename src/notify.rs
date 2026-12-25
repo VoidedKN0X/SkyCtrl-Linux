@@ -65,7 +65,7 @@ fn load_state() -> NotifyState {
     match crate::data::sealed::read(&state_path()) {
         Read::Data(b) => {
             HELD_STATE.with(|h| h.replace(None));
-            serde_json::from_slice(&b).unwrap_or_default()
+            crate::intact::parse(&state_path(), &b).0
         }
         Read::Missing => {
             HELD_STATE.with(|h| h.replace(None));

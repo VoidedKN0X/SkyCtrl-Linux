@@ -4,6 +4,7 @@
 
 use adw::prelude::*;
 
+use crate::ui::backup_whole;
 use crate::data::{backup, lock, places, prefs};
 use crate::i18n::{f, t};
 use crate::rt;
@@ -206,7 +207,7 @@ fn fill(win: &Window, body: &gtk::Box) {
         let w = win.clone();
         let fp2 = fp.clone();
         fp.connect_active_notify(move |r| {
-            widgets::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+            widgets::haptic(if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
             if r.is_active() == lock::biometric_enabled() {
                 return;
             }
@@ -256,12 +257,25 @@ fn today_stamp() -> (String, String) {
     (format!("{y:04}-{mo:02}-{d:02}"), format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:00{sign}{:02}:{:02}", off.abs() / 60, off.abs() % 60))
 }
 
+/// What the file is made of, each with what is said when some of it couldn't be read.
+fn made_of() -> [(std::path::PathBuf, &'static str); 2] {
+    [(places::path(), t("Places: some may be missing. Add them again.")), (prefs::path(), t("Settings: some are back to what they were at the start. Check them."))]
+}
+
+/// False, with the reason shown, while something of it can't be opened.
+fn can(win: &Window, title: &str) -> bool {
+    backup_whole::can(win.widget(), title, &made_of(), places::silent())
+}
+
 /// Backup and restore of places and settings: a JSON file you pick. Never the PIN or where you are;
 /// a restore shows what it will replace and asks first.
 fn backup_group(win: &Window) -> Group {
     let g = Group::new(Some(t("Backup and restore"))).with_footer(t("A file with your places and settings. Never your PIN or app lock, and never where you are."));
     let w = win.clone();
     g.add(&widgets::button_row(t("Back up to a file"), Some(t("Places and settings")), Some("document-save-symbolic"), move || {
+        if !can(&w, t("No file was written")) {
+            return;
+        }
         let (date, created) = today_stamp();
         let fd = gtk::FileDialog::builder().initial_name(format!("skyctrl-backup-{date}.json")).build();
         crate::ui::lock::expect_return();
@@ -270,11 +284,21 @@ fn backup_group(win: &Window) -> Group {
             let Ok(file) = r else { return };
             let Some(path) = file.path() else { return };
             let text = backup::export(&places::get(), &prefs::load(), created.clone());
-            w2.toast(if std::fs::write(&path, text).is_ok() { t("Saved") } else { t("Couldn't write the file") });
+            if !can(&w2, t("No file was written")) {
+                return;
+            }
+            let ok = std::fs::write(&path, text).is_ok();
+            if ok && backup_whole::said_missing(w2.widget(), &made_of()) {
+                return;
+            }
+            w2.toast(if ok { t("Saved") } else { t("Couldn't write the file") });
         });
     }));
     let w = win.clone();
     g.add(&widgets::button_row(t("Restore from a file"), Some(t("Replaces your places and settings, after you confirm")), Some("document-open-symbolic"), move || {
+        if !can(&w, t("Nothing was restored")) {
+            return;
+        }
         let fd = gtk::FileDialog::builder().build();
         crate::ui::lock::expect_return();
         let w2 = w.clone();
@@ -300,13 +324,29 @@ fn backup_group(win: &Window) -> Group {
 }
 
 fn confirm_restore(win: &Window, e: backup::SettingsExport) {
-    let current = places::get().places.iter().filter(|p| !p.is_here()).count();
-    let body = f(
-        "Made on {date}.\n\nPlaces: {new} (replaces your {old})\n\nYour settings are replaced too. Your PIN, app lock and current location stay as they are.",
-        &[("date", &e.created.as_deref().map(|c| c.chars().take(10).collect::<String>()).unwrap_or_else(|| "?".into())), ("new", &e.places.len()), ("old", &current)],
-    );
+    let here = places::get();
+    let current = here.places.iter().filter(|p| !p.is_here()).count();
+    let lost = backup::removed(&here, &e).iter().map(|p| p.title()).collect::<Vec<_>>().join(", ");
+    let mut body = if e.places.is_empty() {
+        f(
+            "Made on {date}.\n\nThis file has no places, so yours stay as they are.\n\nYour settings are replaced. Your PIN, app lock and current location stay as they are.",
+            &[("date", &e.created.as_deref().map(|c| c.chars().take(10).collect::<String>()).unwrap_or_else(|| "?".into()))],
+        )
+    } else {
+        f(
+            "Made on {date}.\n\nPlaces: {new} (replaces your {old})\n\nYour settings are replaced too. Your PIN, app lock and current location stay as they are.",
+            &[("date", &e.created.as_deref().map(|c| c.chars().take(10).collect::<String>()).unwrap_or_else(|| "?".into())), ("new", &e.places.len()), ("old", &current)],
+        )
+    };
+    if !lost.is_empty() {
+        body.push_str("\n\n");
+        body.push_str(&f("Not in this file, so removed: {places}", &[("places", &lost)]));
+    }
     let w = win.clone();
     widgets::confirm(win, t("Restore this backup?"), Some(&body), t("Restore"), false, move || {
+        if !can(&w, t("Nothing was restored")) {
+            return;
+        }
         places::update(|d| backup::apply_places(d, &e));
         let p = prefs::update(|p| backup::apply_settings(p, &e.settings));
         crate::theme::apply(&p.theme);

@@ -80,7 +80,7 @@ thread_local! {
     static TEST_FILE: RefCell<Option<std::path::PathBuf>> = const { RefCell::new(None) };
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     #[cfg(test)]
     if let Some(f) = TEST_FILE.with(|f| f.borrow().clone()) {
         return f;
@@ -94,12 +94,14 @@ thread_local! {
     /// Since when the file is sealed and the keyring can't be reached: nothing is written until
     /// it opens (places added meanwhile stay in memory and join the list then).
     static LOCKED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    /// The next look asks the keyring again at once.
+    static TRY_NOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The file's places; None while it can't be opened.
 fn read_file() -> Option<Places> {
     match crate::data::sealed::read(&path()) {
-        crate::data::sealed::Read::Data(b) => Some(serde_json::from_slice(&b).unwrap_or_default()),
+        crate::data::sealed::Read::Data(b) => Some(crate::intact::parse(&path(), &b).0),
         crate::data::sealed::Read::Missing => Some(Places::default()),
         crate::data::sealed::Read::Locked => None,
     }
@@ -124,7 +126,7 @@ pub fn get() -> Places {
     let cached = CACHE.with(|c| c.borrow().clone());
     if let Some(p) = cached {
         // The keyring may answer by now: the saved places come back, with the ones added meanwhile.
-        if LOCKED.with(|l| l.get()).is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(30)) {
+        if LOCKED.with(|l| l.get()).is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(30)) || TRY_NOW.with(|t| t.take()) {
             match read_file() {
                 Some(mut disk) => {
                     LOCKED.with(|l| l.set(None));
@@ -165,6 +167,32 @@ pub fn update(f: impl FnOnce(&mut Places)) -> Places {
         write_file(&p);
     }
     CACHE.with(|c| c.replace(Some(p.clone())));
+    tell();
+    p
+}
+
+/// The saved places can't be opened now: [get] has only what was added meanwhile.
+pub fn locked() -> bool {
+    get();
+    LOCKED.with(|l| l.get()).is_some()
+}
+
+/// [locked], because the keyring doesn't answer.
+pub fn silent() -> bool {
+    locked() && crate::data::sealed::silent()
+}
+
+/// (Called by sealed.rs.) The keyring answered after all: the saved places are back.
+#[cfg_attr(test, allow(dead_code))]
+pub fn opened() {
+    if LOCKED.with(|l| l.get()).is_some() {
+        TRY_NOW.with(|t| t.set(true));
+        get();
+        tell();
+    }
+}
+
+fn tell() {
     let list: Vec<_> = WATCHERS.with(|w| {
         let mut w = w.borrow_mut();
         w.retain(|(r, _)| r.upgrade().is_some());
@@ -173,7 +201,6 @@ pub fn update(f: impl FnOnce(&mut Places)) -> Places {
     for f in list {
         f();
     }
-    p
 }
 
 /// Calls `f` after every change while `owner` is alive.

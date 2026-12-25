@@ -117,8 +117,20 @@ pub fn parse(text: &str) -> Result<SettingsExport, ImportError> {
     Ok(e)
 }
 
-/// Your places become the export's ("Current location" stays as it is).
+/// Your places that the export doesn't have: restoring removes them. None are removed by one without places.
+pub fn removed<'a>(d: &'a Places, e: &SettingsExport) -> Vec<&'a Place> {
+    if e.places.is_empty() {
+        return vec![];
+    }
+    d.places.iter().filter(|x| !x.is_here() && !e.places.iter().any(|p| p.id == x.id)).collect()
+}
+
+/// Your places become the export's ("Current location" stays as it is). One without places changes none: files made
+/// while the places couldn't be read look like that.
 pub fn apply_places(d: &mut Places, e: &SettingsExport) {
+    if e.places.is_empty() {
+        return;
+    }
     let mut list: Vec<Place> = d.places.iter().filter(|x| x.is_here()).cloned().collect();
     for p in &e.places {
         if !list.iter().any(|x| x.id == p.id) {
@@ -210,5 +222,23 @@ mod tests {
         assert_eq!(q.temp_unit, "f");
         assert_eq!(parse("{\"app\":\"SkyCtrl\",\"format\":2}").err(), Some(ImportError::TooNew));
         assert_eq!(parse("{\"app\":\"Other\"}").err(), Some(ImportError::NotValid));
+    }
+
+    #[test]
+    fn a_backup_without_places_removes_none() {
+        let place = |id: &str, name: &str| Place { id: id.into(), name: name.into(), ..Default::default() };
+        let here = || Places { places: vec![place(crate::data::places::HERE, ""), place("1", "Hometown"), place("2", "Seaside")], selected: "2".into() };
+        let names = |d: &Places| d.places.iter().map(|x| x.name.clone()).collect::<Vec<_>>();
+        // (As one written while the places couldn't be read.)
+        let mut d = here();
+        let empty = SettingsExport::default();
+        assert!(removed(&d, &empty).is_empty());
+        apply_places(&mut d, &empty);
+        assert_eq!(names(&d), ["", "Hometown", "Seaside"]);
+        // One with places says which of yours it doesn't have.
+        let some = SettingsExport { places: vec![place("1", "Hometown"), place("3", "Mountain")], ..Default::default() };
+        assert_eq!(removed(&d, &some).iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Seaside"]);
+        apply_places(&mut d, &some);
+        assert_eq!(names(&d), ["", "Hometown", "Mountain"]);
     }
 }
