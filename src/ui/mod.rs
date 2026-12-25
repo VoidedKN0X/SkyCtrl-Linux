@@ -11,6 +11,8 @@ pub mod charts;
 pub mod daily;
 pub mod home;
 pub mod hourly;
+pub mod cover;
+pub mod covered;
 pub mod lock;
 pub mod places;
 pub mod release;

@@ -251,6 +251,7 @@ pub fn confirm(win: &Window, title: &str, body: Option<&str>, confirm_label: &st
 pub fn prompt(win: &Window, title: &str, body: Option<&str>, initial: &str, placeholder: &str, confirm_label: &str, purpose: gtk::InputPurpose, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), body);
     let e = gtk::Entry::builder().text(initial).placeholder_text(placeholder).input_purpose(purpose).activates_default(true).build();
+    e.update_property(&[gtk::accessible::Property::Label(title)]);
     d.set_extra_child(Some(&e));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm_label)]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
@@ -453,16 +454,19 @@ pub fn every(owner: &impl IsA<gtk::Widget>, every: u32, tick: impl Fn() + 'stati
     let last = Rc::new(std::cell::Cell::new(crate::time::now()));
     {
         let (tick, last) = (tick.clone(), last.clone());
-        owner.upcast_ref::<gtk::Widget>().connect_map(move |_| {
+        let late = Rc::new(move || {
             if crate::time::now() - last.get() >= every as i64 {
                 last.set(crate::time::now());
                 tick();
             }
         });
+        let l = late.clone();
+        owner.upcast_ref::<gtk::Widget>().connect_map(move |_| l());
+        crate::ui::covered::watch(owner, || {}, move || late());
     }
     glib::timeout_add_seconds_local(every, move || {
         let Some(w) = weak.upgrade() else { return glib::ControlFlow::Break };
-        let visible = w.is_mapped() && w.root().and_downcast::<gtk::Window>().is_some_and(|r| r.is_visible());
+        let visible = w.is_mapped() && w.root().and_downcast::<gtk::Window>().is_some_and(|r| r.is_visible() && !r.is_suspended());
         if visible && !crate::data::lock::enabled_and_locked() {
             last.set(crate::time::now());
             tick();
