@@ -347,11 +347,13 @@ fn confirm_restore(win: &Window, e: backup::SettingsExport) {
         if !can(&w, t("Nothing was restored")) {
             return;
         }
-        places::update(|d| backup::apply_places(d, &e));
-        let p = prefs::update(|p| backup::apply_settings(p, &e.settings));
+        let kept = places::update(|d| backup::apply_places(d, &e));
+        let (p, saved) = prefs::change(|p| backup::apply_settings(p, &e.settings));
         crate::theme::apply(&p.theme);
         crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
         crate::notify::apply();
-        w.toast(t("Restored"));
+        if kept && saved {
+            w.toast(t("Restored"));
+        }
     });
 }

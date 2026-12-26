@@ -107,10 +107,8 @@ fn read_file() -> Option<Places> {
     }
 }
 
-fn write_file(p: &Places) {
-    if let Ok(j) = serde_json::to_vec_pretty(p) {
-        let _ = crate::data::sealed::write(&path(), &j);
-    }
+fn write_file(p: &Places) -> bool {
+    crate::saved::json(p, |b| crate::data::sealed::write(&path(), b))
 }
 
 /// "Current location" always first; at most MAX_PLACES; the selection points at one of them.
@@ -159,16 +157,15 @@ pub fn get() -> Places {
     p
 }
 
-pub fn update(f: impl FnOnce(&mut Places)) -> Places {
+/// False: it couldn't be saved (said by saved.rs), so it's only there until the app closes.
+pub fn update(f: impl FnOnce(&mut Places)) -> bool {
     let mut p = get();
     f(&mut p);
     tidy(&mut p);
-    if LOCKED.with(|l| l.get()).is_none() {
-        write_file(&p);
-    }
-    CACHE.with(|c| c.replace(Some(p.clone())));
+    let ok = LOCKED.with(|l| l.get()).is_some() || write_file(&p);
+    CACHE.with(|c| c.replace(Some(p)));
     tell();
-    p
+    ok
 }
 
 /// The saved places can't be opened now: [get] has only what was added meanwhile.
@@ -238,19 +235,21 @@ pub fn select(id: &str) {
 }
 
 /// Adds a place from search (or moves to it when it's already there) and shows it.
-pub fn add(place: Place) {
+pub fn add(place: Place) -> bool {
     update(|p| {
         if !p.places.iter().any(|x| x.id == place.id) {
             p.places.push(place.clone());
         }
         p.selected = place.id.clone();
-    });
+    })
 }
 
 pub fn remove(id: &str) {
     let id = id.to_string();
-    update(|p| p.places.retain(|x| x.id != id));
-    crate::weather::forget(&id);
+    // (Not saved: the place is back at the next start, and so keeps its weather.)
+    if update(|p| p.places.retain(|x| x.id != id)) {
+        crate::weather::forget(&id);
+    }
 }
 
 /// Moves a place up (-1) or down (+1); "Current location" stays first.

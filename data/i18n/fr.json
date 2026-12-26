@@ -415,5 +415,6 @@
 "They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ils sont chiffrés, et le trousseau de ce téléphone ne répond pas. Ils reviennent dès qu'il répond. Rien n'a été supprimé.",
 "Your places can't be shown": "Vos lieux ne peuvent pas être affichés",
 "Made on {date}.\n\nThis file has no places, so yours stay as they are.\n\nYour settings are replaced. Your PIN, app lock and current location stay as they are.": "Créé le {date}.\n\nCe fichier n'a pas de lieux, les vôtres restent donc tels quels.\n\nVos paramètres sont remplacés. Votre code PIN, le verrouillage de l'appli et votre position actuelle restent tels quels.",
-"Not in this file, so removed: {places}": "Absents de ce fichier, donc supprimés : {places}"
+"Not in this file, so removed: {places}": "Absents de ce fichier, donc supprimés : {places}",
+"This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?"
 }

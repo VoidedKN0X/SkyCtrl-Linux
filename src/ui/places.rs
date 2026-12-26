@@ -304,10 +304,12 @@ pub fn open_search(win: &Window) {
                             let row = widgets::nav_row(&p.name, Some(&p.subtitle()), Some("mark-location-symbolic"), {
                                 let (w, p) = (w.clone(), p.clone());
                                 move || {
-                                    places::add(p.clone());
+                                    let ok = places::add(p.clone());
                                     w.pop_to_root();
                                     w.select_tab("today");
-                                    w.toast(&f("Added {place}", &[("place", &p.name)]));
+                                    if ok {
+                                        w.toast(&f("Added {place}", &[("place", &p.name)]));
+                                    }
                                 }
                             });
                             let lb = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list", "flat-list"]).build();
