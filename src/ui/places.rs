@@ -25,13 +25,14 @@ pub fn tab(win: &Window) -> gtk::Widget {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     body.set_margin_bottom(widgets::BOTTOM_CLEARANCE);
     outer.append(&widgets::scroll(&body));
-    let fill = {
+    let draw: Rc<dyn Fn()> = {
         let (w, b) = (win.clone(), body.clone());
-        move || {
+        Rc::new(move || {
             widgets::clear(&b);
             render(&w, &b);
-        }
+        })
     };
+    let fill = move || widgets::after_menu(&draw);
     fill();
     let f2 = fill.clone();
     places::watch(&body, move || f2());
@@ -62,6 +63,7 @@ pub fn set_location(win: &Window, on: bool, after: impl Fn(bool) + 'static) {
         Some(t("When it refreshes \"Current location\", SkyCtrl asks the phone's location service where you are, rounds it to about 100 m and sends it to the weather services, like any place you add. It isn't kept anywhere else or shared. The phone may ask you once to allow it.")),
     );
     d.add_responses(&[("cancel", t("Not now")), ("ok", t("Allow"))]);
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     d.set_default_response(Some("ok"));
     d.set_close_response("cancel");
@@ -330,10 +332,16 @@ pub fn open_search(win: &Window) {
     let s2 = search.clone();
     entry.connect_search_changed(move |e| s2(e.text().to_string()));
     entry.connect_activate(move |e| search(e.text().to_string()));
+    // (Not before: the page takes the focus itself when it has come in.)
+    let e = entry.downgrade();
+    page.connect_shown(move |_| {
+        if let Some(e) = e.upgrade() {
+            e.grab_focus();
+        }
+    });
     win.push(&page);
     // For tests: SKYCTRL_SEARCH=Gent fills the search field.
     if let Ok(q) = hook!("SKYCTRL_SEARCH") {
         entry.set_text(&q);
     }
-    entry.grab_focus();
 }

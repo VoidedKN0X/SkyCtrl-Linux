@@ -339,7 +339,8 @@ impl Cols {
 /// One row of the daily list: day, symbol, rain chance, low, range bar, high.
 #[allow(clippy::too_many_arguments)]
 pub fn day_row(cols: &Cols, win: &Window, d: &crate::model::Day, index: usize, all_lo: f64, all_hi: f64, now_temp: Option<f64>, zone: &Zone, now: i64) -> gtk::Widget {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let large = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 150_000);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, if large { 3 } else { 6 });
     row.add_css_class("day-row");
     let name = time::day_name(zone, d.time, now);
     let names = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -465,12 +466,12 @@ fn air_card(win: &Window, air: &crate::model::Air) -> gtk::Widget {
         let (word, band) = units::eaqi_level(v);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
         row.append(&gtk::Label::builder().label(format!("{}", v.round())).css_classes(["tile-value"]).build());
-        row.append(&gtk::Label::builder().label(word).xalign(0.0).hexpand(true).css_classes(["aqi-word"]).build());
+        row.append(&gtk::Label::builder().label(word).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["aqi-word"]).build());
         b.append(&row);
         b.append(&charts::level_bar(v / 100.0, charts::aqi_colour(band)));
     } else if let Some(v) = air.us_aqi {
         let (word, band) = units::usaqi_level(v);
-        b.append(&gtk::Label::builder().label(format!("{} · {}", v.round(), word)).xalign(0.0).css_classes(["tile-value"]).build());
+        b.append(&gtk::Label::builder().label(format!("{} · {}", v.round(), word)).xalign(0.0).wrap(true).css_classes(["tile-value"]).build());
         b.append(&charts::level_bar(v / 300.0, charts::aqi_colour(band)));
     }
     let mut parts: Vec<String> = vec![];
@@ -499,12 +500,14 @@ pub fn sun_moon_box(lat: f64, lon: f64, day_t: i64, now: i64, zone: &Zone) -> gt
     match astro::sun(midnight + 12 * 3600, lat, lon) {
         astro::SunDay::RiseSet { rise, set, .. } => {
             b.append(&charts::sun_arc(rise, set, now));
-            let row = gtk::Box::builder().homogeneous(true).build();
+            // Under each other at the largest text: "Sonnenaufgang" next to "Sonnenuntergang" was wider than the screen.
+            let large = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 150_000);
+            let row = gtk::Box::builder().homogeneous(true).orientation(if large { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal }).spacing(if large { 8 } else { 0 }).build();
             for (icon, label, value) in [("daytime-sunrise-symbolic", t("Sunrise"), time::clock(zone, rise)), ("daytime-sunset-symbolic", t("Sunset"), time::clock(zone, set))] {
                 let c = gtk::Box::new(gtk::Orientation::Vertical, 2);
                 let h = gtk::Box::new(gtk::Orientation::Horizontal, 6);
                 h.append(&gtk::Image::builder().icon_name(icon).pixel_size(14).css_classes(["muted"]).build());
-                h.append(&gtk::Label::builder().label(label).css_classes(["ctrl-label"]).build());
+                h.append(&gtk::Label::builder().label(label).xalign(0.0).wrap(true).css_classes(["ctrl-label"]).build());
                 c.append(&h);
                 c.append(&gtk::Label::builder().label(value).xalign(0.0).css_classes(["tile-value-small"]).build());
                 row.append(&c);

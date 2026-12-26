@@ -410,5 +410,6 @@
 "Your places can't be shown": "Deine Orte können nicht angezeigt werden",
 "Made on {date}.\n\nThis file has no places, so yours stay as they are.\n\nYour settings are replaced. Your PIN, app lock and current location stay as they are.": "Erstellt am {date}.\n\nDiese Datei hat keine Orte, deine bleiben also, wie sie sind.\n\nDeine Einstellungen werden ersetzt. Deine PIN, die App-Sperre und dein aktueller Standort bleiben, wie sie sind.",
 "Not in this file, so removed: {places}": "Nicht in dieser Datei, also entfernt: {places}",
-"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?"
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor"
 }

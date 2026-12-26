@@ -14,7 +14,7 @@
 //!
 //! Nothing here ever stores the PIN itself.
 
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::{LazyLock, Mutex};
 
 use hmac::Mac;
@@ -256,10 +256,22 @@ pub enum PinResult {
     NoKeyring,
     /// What the PIN is checked with is gone from the keyring. The PIN isn't wrong; not counted.
     KeyGone,
+    /// The PIN was right, but the app locked while it was checked.
+    Locked,
 }
 
 /// Checks `pin` (slow on purpose; call it off the main thread). Every try is counted before it's checked.
 pub fn unlock_with_pin(pin: &str) -> PinResult {
+    check_pin(pin, || true)
+}
+
+/// The same for a question inside the app, made when it had been locked `at` times: the right PIN opens nothing when
+/// the lock came on meanwhile.
+pub fn confirm_with_pin(pin: &str, at: u32) -> PinResult {
+    check_pin(pin, || locks() == at)
+}
+
+fn check_pin(pin: &str, still: impl Fn() -> bool) -> PinResult {
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
     }
@@ -289,7 +301,16 @@ pub fn unlock_with_pin(pin: &str) -> PinResult {
     if fails > 1 || !MARKED.load(SeqCst) {
         save_mark();
     }
+    // Test hook: SKYCTRL_TEST_SLOW_PIN=3 makes a check take that many seconds.
+    #[cfg(feature = "testhooks")]
+    if let Some(s) = std::env::var("SKYCTRL_TEST_SLOW_PIN").ok().and_then(|v| v.parse().ok()) {
+        std::thread::sleep(std::time::Duration::from_secs(s));
+    }
     if let Ok(mut v) = VAULT_KEY.lock() {
+        // (Asked while it is held: locking counts first and then takes the key away.)
+        if !still() {
+            return PinResult::Locked;
+        }
         *v = Some(k);
     }
     crate::data::reset::cancel();
@@ -344,8 +365,16 @@ pub fn unlock_with_biometric() -> bool {
     true
 }
 
+/// How often the app was locked: a request from before that has ended.
+static LOCKS: AtomicU32 = AtomicU32::new(0);
+
+pub fn locks() -> u32 {
+    LOCKS.load(SeqCst)
+}
+
 /// Wipes the vault key from memory: the app is locked.
 pub fn close() {
+    LOCKS.fetch_add(1, SeqCst);
     if let Ok(mut v) = VAULT_KEY.lock() {
         if let Some(k) = v.as_mut() {
             guard::wipe(k);
@@ -358,11 +387,27 @@ pub fn close() {
 /// (the keyring's mark alone would bring it back, with no PIN that opens it).
 #[must_use]
 pub fn disable() -> bool {
+    turn_off(|| true)
+}
+
+/// The same for a request made when the app had been locked `at` times: when the lock came on meanwhile, it stays on.
+#[must_use]
+pub fn disable_since(at: u32) -> bool {
+    turn_off(|| locks() == at)
+}
+
+fn turn_off(still: impl Fn() -> bool) -> bool {
     guard::ask_again();
     if !guard::mark_clear(crate::app_id()) {
         return false;
     }
-    if !FILE.turn_off() {
+    // Test hook: SKYCTRL_TEST_SLOW_OFF=4 makes it take that many seconds.
+    #[cfg(feature = "testhooks")]
+    if let Some(s) = std::env::var("SKYCTRL_TEST_SLOW_OFF").ok().and_then(|v| v.parse().ok()) {
+        std::thread::sleep(std::time::Duration::from_secs(s));
+    }
+    // (The keyring can take long to answer.)
+    if !still() || !FILE.turn_off() {
         save_mark();
         return false;
     }

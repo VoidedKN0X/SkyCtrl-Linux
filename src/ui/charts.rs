@@ -81,6 +81,12 @@ fn layout(w: &gtk::DrawingArea, text: &str, size_pt: f64, bold: bool) -> pango::
     l
 }
 
+/// How much larger than usual this phone's text is, at most twice. The charts with words in them grow by as much:
+/// at a fixed size, large hours, values and rain chances ran over each other.
+fn zoom() -> f64 {
+    gtk::Settings::default().map_or(1.0, |s| s.gtk_xft_dpi() as f64 / 98_304.0).clamp(1.0, 2.0)
+}
+
 /// Text centred on x, with its top at y.
 fn text_c(cr: &Context, w: &gtk::DrawingArea, s: &str, x: f64, y: f64, size: f64, bold: bool, c: C, a: f64) {
     let l = layout(w, s, size, bold);
@@ -140,11 +146,13 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
     let n = hours.len() as i32;
     // The plot, the hour labels, the rain chances and, on a line of its own, the unit.
     let height = 242;
-    let d = gtk::DrawingArea::builder().content_width((n * COL).max(COL)).content_height(height).build();
+    let z = zoom();
+    let d = gtk::DrawingArea::builder().content_width(((n * COL).max(COL) as f64 * z) as i32).content_height((height as f64 * z) as i32).build();
     d.update_property(&[gtk::accessible::Property::Label(kind.name())]);
     crate::theme::redraw_on_change(&d);
     d.set_draw_func(move |w, cr, _, h| {
-        let h = h as f64;
+        let h = h as f64 / z;
+        cr.scale(z, z);
         let ink = fg(w);
         let acc = accent();
         let col = COL as f64;
@@ -163,15 +171,15 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                 cr.move_to(i as f64 * col, 4.0);
                 cr.line_to(i as f64 * col, bottom);
                 let _ = cr.stroke();
-                text_c(cr, w, time::weekday_short(zone.parts(hr.time + 3600).5), i as f64 * col + 18.0, 0.0, 8.0, true, ink, 0.55);
+                text_c(cr, w, time::weekday_short(zone.parts(hr.time + 3600).5), i as f64 * col + 18.0, 0.0, 8.0 / z, true, ink, 0.55);
             }
-            text_c(cr, w, &time::hour(&zone, hr.time), x, bottom + 6.0, 9.0, false, ink, 0.7);
+            text_c(cr, w, &time::hour(&zone, hr.time), x, bottom + 6.0, 9.0 / z, false, ink, 0.7);
             if kind == Kind::Temp {
                 // Under the day's name at midnight, not through it.
                 crate::ui::sky::art_on_card(cr, hr.cond, hr.day, x - 13.0, 12.0, 26.0);
             }
             if let Some(p) = hr.precip_prob.filter(|p| *p >= 10.0 && kind != Kind::Precip) {
-                text_c(cr, w, &units::percent(p), x, bottom + 22.0, 8.0, false, rain_text(), 1.0);
+                text_c(cr, w, &units::percent(p), x, bottom + 22.0, 8.0 / z, false, rain_text(), 1.0);
             }
         }
         let vals: Vec<f64> = hours
@@ -249,7 +257,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                         _ => units::percent(*v),
                     };
                     if !label.is_empty() {
-                        text_c(cr, w, &label, x, plot_top + plot_h - bh - label_h, 8.5, true, ink, 0.9);
+                        text_c(cr, w, &label, x, plot_top + plot_h - bh - label_h, 8.5 / z, true, ink, 0.9);
                     }
                 }
                 // The chance of rain as a line over the bars, on its own 0-100 scale.
@@ -261,7 +269,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                     let _ = cr.stroke();
                     for (i, p) in second.iter().enumerate() {
                         if let Some(p) = p.filter(|p| *p >= 10.0) {
-                            text_c(cr, w, &units::percent(p), x_of(i), bottom + 22.0, 8.0, false, acc, 1.0);
+                            text_c(cr, w, &units::percent(p), x_of(i), bottom + 22.0, 8.0 / z, false, acc, 1.0);
                         }
                     }
                 }
@@ -306,7 +314,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
                         }),
                         _ => format!("{}", vals[i].round()),
                     };
-                    text_c(cr, w, &label, *x, y - label_h - 2.0, 9.0, true, ink, 0.95);
+                    text_c(cr, w, &label, *x, y - label_h - 2.0, 9.0 / z, true, ink, 0.95);
                     // The wind's direction as a small arrow under the line (pointing where it blows to).
                     if kind == Kind::Wind {
                         if let Some(dir) = hours[i].wind_dir {
@@ -326,7 +334,7 @@ pub fn hourly(hours: Rc<Vec<Hour>>, zone: Zone, kind: Kind) -> gtk::DrawingArea 
             Kind::Uv => String::new(),
         };
         if !unit.is_empty() {
-            let l = layout(w, &unit, 8.0, false);
+            let l = layout(w, &unit, 8.0 / z, false);
             set(cr, ink, 0.5);
             cr.move_to(18.0, h - 13.0);
             pangocairo::functions::show_layout(cr, &l);
@@ -382,11 +390,13 @@ pub fn wind_arrow(from_deg: f64, size: i32) -> crate::ui::flat::Flat {
 
 /// The next two hours' rain: one bar per 15 minutes.
 pub fn nowcast(minutes: Vec<Minute>, zone: Zone) -> crate::ui::flat::Flat {
-    let d = gtk::DrawingArea::builder().hexpand(true).content_height(96).build();
+    let z = zoom();
+    let d = gtk::DrawingArea::builder().hexpand(true).content_height((96.0 * z) as i32).build();
     crate::theme::redraw_on_change(&d);
     d.set_draw_func(move |w, cr, width, h| {
         let ink = fg(w);
-        let (width, h) = (width as f64, h as f64);
+        let (width, h) = (width as f64 / z, h as f64 / z);
+        cr.scale(z, z);
         let n = minutes.len().max(1) as f64;
         let bottom = h - 20.0;
         // Rain rate per hour: light < 2.5 mm/h, moderate < 7.6, heavy above.
@@ -403,7 +413,7 @@ pub fn nowcast(minutes: Vec<Minute>, zone: Zone) -> crate::ui::flat::Flat {
             rounded_top(cr, x + bw * 0.15, bottom - bh, bw * 0.7, bh, 5.0);
             let _ = cr.fill();
             if i % 2 == 0 {
-                text_c(cr, w, &time::clock(&zone, m.time), x + bw / 2.0, bottom + 4.0, 8.0, false, ink, 0.6);
+                text_c(cr, w, &time::clock(&zone, m.time), x + bw / 2.0, bottom + 4.0, 8.0 / z, false, ink, 0.6);
             }
         }
     });
@@ -537,10 +547,12 @@ pub fn moon(phase: f64, size: i32) -> crate::ui::flat::Flat {
 /// The air quality index for the next hours (European AQI), bars coloured by band.
 pub fn aqi_hours(values: Vec<(i64, f64)>, zone: Zone) -> gtk::DrawingArea {
     let n = values.len() as i32;
-    let d = gtk::DrawingArea::builder().content_width((n * 28).max(28)).content_height(130).build();
+    let z = zoom();
+    let d = gtk::DrawingArea::builder().content_width(((n * 28).max(28) as f64 * z) as i32).content_height((130.0 * z) as i32).build();
     d.set_draw_func(move |w, cr, _, h| {
         let ink = fg(w);
-        let h = h as f64;
+        let h = h as f64 / z;
+        cr.scale(z, z);
         let bottom = h - 20.0;
         let max = values.iter().map(|(_, v)| *v).fold(60.0, f64::max);
         for (i, (t, v)) in values.iter().enumerate() {
@@ -551,10 +563,10 @@ pub fn aqi_hours(values: Vec<(i64, f64)>, zone: Zone) -> gtk::DrawingArea {
             let _ = cr.fill();
             let (_, _, _, hh, _, _) = zone.parts(*t);
             if hh % 3 == 0 {
-                text_c(cr, w, &time::hour(&zone, *t), x + 14.0, bottom + 4.0, 8.0, false, ink, 0.6);
+                text_c(cr, w, &time::hour(&zone, *t), x + 14.0, bottom + 4.0, 8.0 / z, false, ink, 0.6);
             }
             if hh % 6 == 0 {
-                text_c(cr, w, &format!("{}", v.round()), x + 14.0, bottom - bh - 16.0, 8.0, true, ink, 0.85);
+                text_c(cr, w, &format!("{}", v.round()), x + 14.0, bottom - bh - 16.0, 8.0 / z, true, ink, 0.85);
             }
         }
     });

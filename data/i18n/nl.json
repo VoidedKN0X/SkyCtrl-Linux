@@ -416,5 +416,6 @@
 "Your places can't be shown": "Je plaatsen kunnen niet getoond worden",
 "Made on {date}.\n\nThis file has no places, so yours stay as they are.\n\nYour settings are replaced. Your PIN, app lock and current location stay as they are.": "Gemaakt op {date}.\n\nDit bestand heeft geen plaatsen, dus die van jou blijven zoals ze zijn.\n\nJe instellingen worden vervangen. Je pincode, app-vergrendeling en huidige locatie blijven zoals ze zijn.",
 "Not in this file, so removed: {places}": "Niet in dit bestand, dus verwijderd: {places}",
-"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?"
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
+"Touch the fingerprint sensor": "Raak de vingerafdruksensor aan"
 }
