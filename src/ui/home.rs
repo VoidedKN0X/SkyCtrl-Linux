@@ -301,7 +301,7 @@ pub fn request_launch(target: &str) {
 }
 
 pub fn run_pending(win: &Window) {
-    if !win.is_home() || crate::data::lock::enabled_and_locked() {
+    if !win.is_home() || crate::ui::lock::shut() {
         return;
     }
     if let Some(target) = PENDING.with(|p| p.borrow_mut().take()) {

@@ -33,6 +33,10 @@ use window::Window;
 /// "hourly", "daily", "places"), "place/<id>" (shows that place), "alerts/<id>", "air", "day/<n>"
 /// (n days from today), "search", "you", "settings", "app-lock", "refresh".
 pub fn open_target(win: &Window, target: &str) {
+    // (Locked meanwhile: after the unlock.)
+    if lock::shut() {
+        return home::request_launch(target);
+    }
     let parts: Vec<&str> = target.split('/').collect();
     let p = |i: usize| parts.get(i).copied().unwrap_or("");
     match p(0) {
