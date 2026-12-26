@@ -4,6 +4,20 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-26)
+
+The hourly charts grow with the text: in large text the hours, values and rain chances ran over each other. In large text the pages are no longer wider than the screen, and an open menu stays open while the page is refreshed.
+
+Turning on "Unlock with fingerprint" asks for your PIN first now, so that nobody else can add a finger as a way in.
+
+The fingerprint reader is given back when you leave SkyCtrl, and the question comes back by itself when you return. The page that asks for your PIN in Settings has a back button now, and when the lock comes on while your PIN is being checked, it stays on.
+
+Changing the PIN: when the app locked between your current and your new PIN and was opened with a fingerprint, it went on without asking for the current one. It starts again there now.
+
+Settings that can't be saved to a file are said and leave the older file as it was. A screen reader now says the name of the delete key on the PIN page.
+
+Checked on a PC with the phone's system: the hourly charts and the menus of the places at three text sizes and in four languages, and the lock at the new PIN. Checked on a Fairphone 6: the update keeps your places, PIN and fingerprint unlock; a wrong PIN, the right PIN, changing the PIN and turning the lock off. The fingerprint was tried with a stand-in reader only, not with a real finger.
+
 ## v1.0.15 (2026-12-26)
 
 When a setting or a place can't be saved, for example because the phone's storage is full, SkyCtrl now says so. Before, it said nothing, and "Added" or "Restored" could show although nothing was kept. A place that can't be taken off the list keeps its weather. A page that another program asks SkyCtrl to open while it is locked now waits until you unlock it, and only the last one asked for opens. Seen on the phone: the message with a setting that couldn't be saved, and the update from 1.0.14 with a PIN. The message for places was only checked by automatic tests.

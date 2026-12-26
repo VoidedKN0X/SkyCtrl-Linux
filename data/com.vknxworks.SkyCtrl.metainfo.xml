@@ -89,9 +89,15 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.16" date="2026-12-26">
+      <description>
+        <p>The hourly charts grow with the text: in large text the hours, values and rain chances ran over each other. In large text the pages are no longer wider than the screen, and an open menu stays open while the page is refreshed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.16</url>
+    </release>
     <release version="1.0.15" date="2026-12-26">
       <description>
-        <p>When a setting or a place can't be saved, for example because the phone's storage is full, SkyCtrl now says so. Before, it said nothing, and "Added" or "Restored" could show although nothing was kept. A place that can't be taken off the list keeps its weather. A page that another program asks SkyCtrl to open while it is locked now waits until you unlock it, and only the last one asked for opens. Seen on the phone: the message with a setting that couldn't be saved, and the update from 1.0.14 with a PIN. The message for places was only checked by automatic tests.</p>
+        <p>When a setting or a place can't be saved, for example because the phone's storage is full, SkyCtrl now says so. Before, it said nothing, and "Added" or "Restored" could show although nothing was kept. A place that can't be taken off the list keeps its weather. A page that another program asks SkyCtrl to open while it is locked now waits until you unlock it, and only the last one asked for opens. Seen on the phone: the message with a setting that couldn't be saved, and the update from 1.0.14 with a PIN. The message for a place that can't be saved was not tried.</p>
       </description>
       <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.15</url>
     </release>
