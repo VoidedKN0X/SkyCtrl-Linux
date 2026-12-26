@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.15 (2026-12-26)
+
+When a setting or a place can't be saved, for example because the phone's storage is full, SkyCtrl now says so. Before, it said nothing, and "Added" or "Restored" could show although nothing was kept. A place that can't be taken off the list keeps its weather. A page that another program asks SkyCtrl to open while it is locked now waits until you unlock it, and only the last one asked for opens. Seen on the phone: the message with a setting that couldn't be saved, and the update from 1.0.14 with a PIN. The message for places was only checked by automatic tests.
+
 ## v1.0.14 (2026-12-25)
 
 when your places can't be opened, SkyCtrl says why instead of 'No places yet', and they come back by themselves. A backup is no longer made while something in it can't be opened, and restoring a file without places leaves yours alone. With large text the weather card no longer cuts off its last line. Damaged files are kept and mentioned, and the app lock stays on. **New:** short vibrations in the same places as on Android, following the phone's feedback setting. Seen on a phone with made-up places and weather: the update with a PIN, damaged files, a keyring that doesn't answer, backup and restore, and 'Forgot PIN?'. The vibrations themselves were not felt by anyone yet.
