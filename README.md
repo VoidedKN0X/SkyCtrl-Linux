@@ -74,6 +74,9 @@ It is meant as a replacement for Breezy Weather on a Phosh phone, in the series'
   wallpaper" (the phone's accent colour, on by default); Reduce transparency; backup and restore of
   places and settings as JSON (never the PIN or your location); the You page; English, Dutch,
   French and German following the phone's language.
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one after a
+  wrong PIN. They follow the phone's own feedback setting (feedbackd): on silent nothing vibrates.
+  The app has no switch of its own for them.
 - **App menu** (long-press the icon): Places, Add a place, 16-day forecast.
 
 ## Install
