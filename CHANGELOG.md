@@ -4,6 +4,12 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-27)
+
+The lock page fits on the screen with very large text and the fingerprint on; in German it was wider than the screen. When you turn on "Unlock with fingerprint" and leave Settings before you touch the reader, the question for your finger ends; before, it went on, and a later touch still turned it on.
+
+Checked on a PC with the phone's system: the lock page at three text sizes in German and French, and the fingerprint with a stand-in reader. Checked on a Fairphone 6: the update keeps your PIN, a wrong one is refused, a changed one counts from then on, the app locks when another app covers it, and the lock page in German with very large text. Not tried: a real finger, a screen reader.
+
 ## v1.0.16 (2026-12-26)
 
 The hourly charts grow with the text: in large text the hours, values and rain chances ran over each other. In large text the pages are no longer wider than the screen, and an open menu stays open while the page is refreshed.
