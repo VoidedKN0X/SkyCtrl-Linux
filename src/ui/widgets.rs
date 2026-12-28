@@ -84,7 +84,7 @@ impl Group {
         title_l.set_visible(title.is_some());
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         list.add_css_class("group-body");
-        let footer = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["group-footer"]).visible(false).build();
+        let footer = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["group-footer"]).visible(false).build();
         root.append(&title_l);
         root.append(&list);
         root.append(&footer);
@@ -336,6 +336,7 @@ pub fn cta(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static)
         Some(i) => b.set_child(Some(&adw::ButtonContent::builder().label(label).icon_name(i).build())),
         None => b.set_label(label),
     }
+    crate::ui::fit::button(&b);
     b.connect_clicked(on);
     b
 }

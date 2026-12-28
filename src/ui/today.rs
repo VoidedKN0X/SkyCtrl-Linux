@@ -515,8 +515,8 @@ pub fn sun_moon_box(lat: f64, lon: f64, day_t: i64, now: i64, zone: &Zone) -> gt
             b.append(&row);
             b.append(&gtk::Label::builder().label(f("Daylight {length}", &[("length", &time::duration(set - rise))])).xalign(0.0).css_classes(["tile-sub"]).build());
         }
-        astro::SunDay::AlwaysUp => b.append(&gtk::Label::builder().label(t("The sun doesn't set today")).xalign(0.0).build()),
-        astro::SunDay::AlwaysDown => b.append(&gtk::Label::builder().label(t("The sun doesn't rise today")).xalign(0.0).build()),
+        astro::SunDay::AlwaysUp => b.append(&gtk::Label::builder().label(t("The sun doesn't set today")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build()),
+        astro::SunDay::AlwaysDown => b.append(&gtk::Label::builder().label(t("The sun doesn't rise today")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build()),
     }
     b.append(&widgets::divider_plain());
     let (illum, phase) = astro::moon_phase(if zone.day_start(now) == midnight { now } else { midnight + 21 * 3600 });
