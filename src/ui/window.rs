@@ -36,9 +36,10 @@ impl Window {
             .default_width(400)
             .default_height(800)
             .width_request(360)
-            .height_request(294)
+            .height_request(140)
             .build();
         crate::ui::cover::install(&win, &toasts);
+        crate::ui::calm::dialogs(&win);
         // With the background check on, closing the window keeps SkyCtrl running without it.
         win.connect_close_request(|w| {
             crate::ui::lock::on_background();
