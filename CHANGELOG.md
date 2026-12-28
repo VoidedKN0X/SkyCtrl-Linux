@@ -4,6 +4,14 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-28)
+
+The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, SkyCtrl says so and your old PIN keeps working. Your PIN and places also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in SkyCtrl.
+
+With large text, long answers, notes and buttons are shown whole, and so is an empty page such as "No warnings" when you hold the phone sideways.
+
+Found by testing on a PC with the phone's system, and checked there: a full storage, the change of keyring service with saved places, "Forgot PIN?", 100 starts in a row, and all pages at twice the text size, upright and sideways. Checked on a Fairphone 6 with made-up places on a stand-in server: the update from 1.0.17 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real finger.
+
 ## v1.0.17 (2026-12-27)
 
 The lock page fits on the screen with very large text and the fingerprint on; in German it was wider than the screen. When you turn on "Unlock with fingerprint" and leave Settings before you touch the reader, the question for your finger ends; before, it went on, and a later touch still turned it on.

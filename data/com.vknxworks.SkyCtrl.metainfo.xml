@@ -89,6 +89,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-28">
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-27">
       <description>
         <p>The lock page fits on the screen with very large text and the fingerprint on; in German it was wider than the screen. When you turn on "Unlock with fingerprint" and leave Settings before you touch the reader, the question for your finger ends; before, it went on, and a later touch still turned it on.</p>
