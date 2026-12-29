@@ -40,6 +40,7 @@ impl Window {
             .build();
         crate::ui::cover::install(&win, &toasts);
         crate::ui::calm::dialogs(&win);
+        crate::ui::inview::pages(&win);
         // With the background check on, closing the window keeps SkyCtrl running without it.
         win.connect_close_request(|w| {
             crate::ui::lock::on_background();

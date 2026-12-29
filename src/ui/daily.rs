@@ -54,7 +54,7 @@ pub fn open_day(win: &Window, index: usize) {
     let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
     texts.set_valign(gtk::Align::Center);
     texts.append(&gtk::Label::builder().label(d.cond.name()).xalign(0.0).wrap(true).css_classes(["title-3"]).build());
-    texts.append(&gtk::Label::builder().label(f("High {max} · Low {min}", &[("max", &units::temp(d.max)), ("min", &units::temp(d.min))])).xalign(0.0).css_classes(["tile-value-small"]).build());
+    texts.append(&gtk::Label::builder().label(f("High {max} · Low {min}", &[("max", &units::temp(d.max)), ("min", &units::temp(d.min))])).xalign(0.0).wrap(true).css_classes(["tile-value-small"]).build());
     texts.append(&gtk::Label::builder().label(time::date_short(&zone, d.time + 12 * 3600)).xalign(0.0).css_classes(["tile-sub"]).build());
     head.append(&texts);
     let hc = widgets::card(&head, true);
