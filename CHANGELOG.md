@@ -4,6 +4,12 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-29)
+
+Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search for a place keeps its field and the cursor in sight. With large text, the weather under each hour and a day's high and low are shown whole.
+
+Found by testing on a PC with the phone's system, and checked there: typing in windows as low as the keyboard leaves, at normal and twice the text size, all pages upright and sideways, and 100 starts in a row. Checked on a Fairphone 6 with made-up places on a stand-in server: the update from 1.0.18 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real finger, and turning the phone itself.
+
 ## v1.0.18 (2026-12-28)
 
 The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, SkyCtrl says so and your old PIN keeps working. Your PIN and places also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in SkyCtrl.
