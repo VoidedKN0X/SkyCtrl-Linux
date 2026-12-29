@@ -99,7 +99,13 @@ pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Wid
     // A line only breaks between two of them, after the dot.
     let summary = bits.iter().map(|b| b.trim().replace(' ', "\u{a0}")).collect::<Vec<_>>().join("\u{a0}· ");
     mid.append(&gtk::Label::builder().label(summary).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-sub"]).build());
-    top.append(&mid);
+    // From 1.5 times the text on, the weather gets the whole width under the hour: beside it, "Nuageux" was cut to "Nua…".
+    let below = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 144_000);
+    if below {
+        top.append(&gtk::Box::builder().hexpand(true).build());
+    } else {
+        top.append(&mid);
+    }
     let temps = gtk::Box::new(gtk::Orientation::Vertical, 0);
     temps.append(&gtk::Label::builder().label(units::temp(h.temp)).xalign(1.0).css_classes(["day-max"]).build());
     if let Some(fl) = h.feels {
@@ -110,6 +116,9 @@ pub fn hour_row(cols: &today::Cols, h: &Hour, zone: &Zone, now: i64) -> gtk::Wid
     cols.add(1, &temps);
     top.append(&temps);
     row.append(&top);
+    if below {
+        row.append(&mid);
+    }
     // Tap to see the rest.
     let more = gtk::Box::new(gtk::Orientation::Vertical, 2);
     more.set_margin_start(4);
