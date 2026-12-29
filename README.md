@@ -3,8 +3,7 @@
 [![Tests](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/SkyCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/SkyCtrl-Linux?label=release)](https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 SkyCtrl is a weather app for Linux phones (postmarketOS, Mobian and others with Phosh), part of the
-VKNXWorks "Ctrl" series. It's native Rust with GTK4 and libadwaita, has no Android version and needs
-no account or key: it talks straight to public weather services and sends them only the places you
+VKNXWorks "Ctrl" series. It's native Rust with GTK4 and libadwaita and needs no account or key: it talks straight to public weather services and sends them only the places you
 look at.
 
 It is meant as a replacement for Breezy Weather on a Phosh phone, in the series' "Ctrl Tonal" look
