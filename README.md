@@ -113,7 +113,15 @@ the release notes, and check where it was built with the [GitHub CLI](https://cl
 
 ## Privacy
 
-SkyCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+SkyCtrl has no server of its own and no analytics. It only talks to:
+
+- **Open-Meteo**: forecasts, the next 2 hours, air quality and pollen, place search
+- **MET Norway**, only when you pick it as the source
+- **MeteoAlarm**: warnings for places in Europe
+- **the EU's GISCO service**, to find which region a place is in for the warnings
+
+They get the coordinates of the place, and see your IP address as any website does. The links on the You
+page and the links you tap open in your browser.
 
 ## Security
 
