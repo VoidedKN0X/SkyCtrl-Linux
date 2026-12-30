@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-30)
+
+With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. At a large text size a long word in the tiles of the first page gets smaller letters instead of being broken in two ("Niedrig" in German). Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.20 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, the tiles at twice the text size in German, Dutch and French, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
+
 ## v1.0.20 (2026-12-30)
 
 SkyCtrl's icon is drawn cleaner. At twice the text size the air quality page fits the screen, the hours have room between them, and the names of days and places are no longer cut off. With only an old forecast left, Today says so and offers to try again instead of showing empty cards. With a real keyboard, Enter on the lock page gives your PIN instead of typing a digit once more. "Forgot PIN?" says what it waits for, and erases nothing when SkyCtrl was opened or locked again in the meantime.
