@@ -167,7 +167,8 @@ fn place_card(win: &Window, place: &Place, selected: bool, index: usize, count: 
     if place.is_here() {
         title_row.append(&gtk::Image::builder().icon_name("sky-near-me-symbolic").css_classes(["accent-icon"]).build());
     }
-    title_row.append(&gtk::Label::builder().label(place.title()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["place-name"]).build());
+    let title = gtk::Label::builder().label(place.title()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["place-name"]).build();
+    title_row.append(&title);
     names.append(&title_row);
     let sub = match (&st.forecast, &st.error) {
         (Some(fc), _) => {
@@ -184,7 +185,7 @@ fn place_card(win: &Window, place: &Place, selected: bool, index: usize, count: 
         (None, Some(e)) => e.clone(),
         _ => place.subtitle(),
     };
-    names.append(&gtk::Label::builder().label(sub).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-sub"]).build());
+    names.append(&gtk::Label::builder().label(sub).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-sub"]).build());
     if !place.is_here() && place.nickname.is_some() {
         names.append(&gtk::Label::builder().label(place.name.clone()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-sub"]).build());
     }
@@ -245,6 +246,14 @@ fn place_card(win: &Window, place: &Place, selected: bool, index: usize, count: 
     outer.append(&widgets::menu_button(items));
     let c = widgets::card(&outer, false);
     c.add_css_class("place-card");
+    // A long word of the name gets smaller letters before it breaks. (40: the list's margins; the rest of the card counts as is.)
+    let card = c.downgrade();
+    crate::ui::fit::when_sized(&title, move |l, width| {
+        let Some(card) = card.upgrade() else { return };
+        let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+        let temp = l.parent().and_then(|r| r.parent()).map_or(0, |names| wide(&names));
+        widgets::word_fits(l, width - 40 - (wide(card.upcast_ref()) - temp));
+    });
     if selected {
         c.add_css_class("selected");
     }
@@ -311,6 +320,10 @@ pub fn open_search(win: &Window) {
                                     w.select_tab("today");
                                     if ok {
                                         w.toast(&f("Added {place}", &[("place", &p.name)]));
+                                        // (Only in memory until then.)
+                                        if places::locked() {
+                                            w.toast(t("Saved as soon as this phone's keyring answers. Leave SkyCtrl open until then."));
+                                        }
                                     }
                                 }
                             });

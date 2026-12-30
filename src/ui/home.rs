@@ -80,7 +80,7 @@ pub fn weather_header(win: &Window) -> gtk::Box {
         title_btn.connect_clicked(move |_| pick_place(&w));
     }
     b.append(&title_btn);
-    let sub = gtk::Label::builder().xalign(0.0).css_classes(["updated"]).ellipsize(gtk::pango::EllipsizeMode::End).margin_start(20).margin_end(20).margin_bottom(8).build();
+    let sub = gtk::Label::builder().xalign(0.0).css_classes(["updated"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).margin_start(20).margin_end(20).margin_bottom(8).build();
     b.append(&sub);
     let update = {
         let (title, sub, spinner, refresh, here_icon, title_btn) = (title.clone(), sub.clone(), spinner.clone(), refresh.clone(), here_icon.clone(), title_btn.clone());
@@ -180,6 +180,7 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
             st.set_visible_child_name(n);
         });
         bar.append(&b);
+        super::widgets::tab_fits(&bar, &label);
         parts.push((name, b, img, label));
     }
     let update = move |st: &adw::ViewStack| {
