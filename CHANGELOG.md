@@ -4,6 +4,10 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-30)
+
+SkyCtrl's icon is drawn cleaner. At twice the text size the air quality page fits the screen, the hours have room between them, and the names of days and places are no longer cut off. With only an old forecast left, Today says so and offers to try again instead of showing empty cards. With a real keyboard, Enter on the lock page gives your PIN instead of typing a digit once more. "Forgot PIN?" says what it waits for, and erases nothing when SkyCtrl was opened or locked again in the meantime.
+
 ## v1.0.19 (2026-12-29)
 
 Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search for a place keeps its field and the cursor in sight. With large text, the weather under each hour and a day's high and low are shown whole.

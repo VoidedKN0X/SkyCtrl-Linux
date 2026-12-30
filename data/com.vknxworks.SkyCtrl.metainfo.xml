@@ -89,6 +89,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.20" date="2026-12-30">
+      <description>
+        <p>SkyCtrl's icon is drawn cleaner. At twice the text size the air quality page fits the screen, the hours have room between them, and the names of days and places are no longer cut off. With only an old forecast left, Today says so and offers to try again instead of showing empty cards. With a real keyboard, Enter on the lock page gives your PIN instead of typing a digit once more. "Forgot PIN?" says what it waits for, and erases nothing when SkyCtrl was opened or locked again in the meantime.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.20</url>
+    </release>
     <release version="1.0.19" date="2026-12-29">
       <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.19</url>
     </release>
