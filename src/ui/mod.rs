@@ -28,6 +28,7 @@ pub mod sky;
 #[cfg(feature = "testhooks")]
 pub mod soak;
 pub mod today;
+pub mod hint;
 pub mod widgets;
 pub mod window;
 pub mod you;

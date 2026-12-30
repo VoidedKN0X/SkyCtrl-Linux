@@ -271,6 +271,7 @@ fn rename(win: &Window, place: &Place) {
 pub fn open_search(win: &Window) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let entry = gtk::SearchEntry::builder().placeholder_text(t("City, town or village")).margin_start(20).margin_end(20).margin_top(8).build();
+    crate::ui::hint::fits(&entry);
     body.append(&entry);
     let results = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let status = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["tile-sub"]).margin_start(36).margin_end(36).label(t("Type at least two letters. Places come from GeoNames through Open-Meteo.")).build();

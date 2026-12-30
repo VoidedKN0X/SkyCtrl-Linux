@@ -111,6 +111,11 @@ pub fn weekday_long(wd: i32) -> &'static str {
     }
 }
 
+/// German writes a dot after the day: 30. Dezember.
+fn dot() -> &'static str {
+    if crate::i18n::language() == "de" { "." } else { "" }
+}
+
 pub fn month_short(m: i32) -> &'static str {
     match m {
         1 => t("Jan"),
@@ -143,13 +148,13 @@ pub fn day_name(z: &Zone, day: i64, now: i64) -> String {
 /// "14 Dec".
 pub fn date_short(z: &Zone, t: i64) -> String {
     let (_, m, d, _, _, _) = z.parts(t);
-    format!("{d} {}", month_short(m))
+    format!("{d}{} {}", dot(), month_short(m))
 }
 
 /// "Mon 14 Dec, 14:05".
 pub fn date_time(z: &Zone, t: i64) -> String {
     let (_, m, d, _, _, wd) = z.parts(t);
-    format!("{} {d} {}, {}", weekday_short(wd), month_short(m), clock(z, t))
+    format!("{} {d}{} {}, {}", weekday_short(wd), dot(), month_short(m), clock(z, t))
 }
 
 /// "5 min ago", "2 h ago", or the date.
