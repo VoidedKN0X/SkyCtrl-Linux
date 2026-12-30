@@ -411,7 +411,11 @@ pub fn tile(icon: &str, title: &str, value: &str, sub: &str, extra: Option<gtk::
     // Next to a drawing (the wind arrow) the value is a size smaller, so "25 km/h" fits a half-width tile.
     let class = if extra.is_some() { "tile-value-small" } else { "tile-value" };
     // Long words ("24 · Redelijk") wrap onto a second line instead of being cut off.
-    vrow.append(&gtk::Label::builder().label(value).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes([class]).build());
+    let vl = gtk::Label::builder().label(value).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes([class]).build();
+    // (A word that alone is wider than the tile gets smaller letters: "Niedri-g" at a large text size. Two tiles stand side by side.)
+    let beside = if extra.is_some() { 42 } else { 0 };
+    crate::ui::fit::when_sized(&vl, move |l, width| widgets::word_fits(l, (width.min(640) - 50) / 2 - 32 - beside));
+    vrow.append(&vl);
     if let Some(e) = extra {
         vrow.append(&e);
     }
