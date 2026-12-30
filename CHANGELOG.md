@@ -14,7 +14,7 @@ Checked on a PC with the phone's system and made-up data: the pages in German an
 
 ## v1.0.22 (2026-12-30)
 
-typed while the phone's keyring still asks for its password, it waits for the answer and says so, instead of failing after a few seconds. The password can be typed at leisure; SkyCtrl then opens by itself.
+**PIN:** typed while the phone's keyring still asks for its password, it waits for the answer and says so, instead of failing after a few seconds. The password can be typed at leisure; SkyCtrl then opens by itself.
 
 **Places added while the keyring doesn't answer** are only kept in memory until it does. SkyCtrl now says so.
 
@@ -32,13 +32,13 @@ SkyCtrl's icon is drawn cleaner. At twice the text size the air quality page fit
 
 ## v1.0.19 (2026-12-29)
 
-Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search for a place keeps its field and the cursor in sight. With large text, the weather under each hour and a day's high and low are shown whole.
+**Better:** Typing with the phone on its side: when the keyboard leaves only a low strip of the window, the search for a place keeps its field and the cursor in sight. With large text, the weather under each hour and a day's high and low are shown whole.
 
 Found by testing on a PC with the phone's system, and checked there: typing in windows as low as the keyboard leaves, at normal and twice the text size, all pages upright and sideways, and 100 starts in a row. Checked on a Fairphone 6 with made-up places on a stand-in server: the update from 1.0.18 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real finger, and turning the phone itself.
 
 ## v1.0.18 (2026-12-28)
 
-The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, SkyCtrl says so and your old PIN keeps working. Your PIN and places also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in SkyCtrl.
+**Better:** The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, SkyCtrl says so and your old PIN keeps working. Your PIN and places also stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in SkyCtrl.
 
 With large text, long answers, notes and buttons are shown whole, and so is an empty page such as "No warnings" when you hold the phone sideways.
 
@@ -66,11 +66,11 @@ Checked on a PC with the phone's system: the hourly charts and the menus of the 
 
 ## v1.0.15 (2026-12-26)
 
-When a setting or a place can't be saved, for example because the phone's storage is full, SkyCtrl now says so. Before, it said nothing, and "Added" or "Restored" could show although nothing was kept. A place that can't be taken off the list keeps its weather. A page that another program asks SkyCtrl to open while it is locked now waits until you unlock it, and only the last one asked for opens. Seen on the phone: the message with a setting that couldn't be saved, and the update from 1.0.14 with a PIN. The message for places was only checked by automatic tests.
+**Fixed:** When a setting or a place can't be saved, for example because the phone's storage is full, SkyCtrl now says so. Before, it said nothing, and "Added" or "Restored" could show although nothing was kept. A place that can't be taken off the list keeps its weather. A page that another program asks SkyCtrl to open while it is locked now waits until you unlock it, and only the last one asked for opens. Seen on the phone: the message with a setting that couldn't be saved, and the update from 1.0.14 with a PIN. The message for places was only checked by automatic tests.
 
 ## v1.0.14 (2026-12-25)
 
-when your places can't be opened, SkyCtrl says why instead of 'No places yet', and they come back by themselves. A backup is no longer made while something in it can't be opened, and restoring a file without places leaves yours alone. With large text the weather card no longer cuts off its last line. Damaged files are kept and mentioned, and the app lock stays on. **New:** short vibrations in the same places as on Android, following the phone's feedback setting. Seen on a phone with made-up places and weather: the update with a PIN, damaged files, a keyring that doesn't answer, backup and restore, and 'Forgot PIN?'. The vibrations themselves were not felt by anyone yet.
+**Fixed:** when your places can't be opened, SkyCtrl says why instead of 'No places yet', and they come back by themselves. A backup is no longer made while something in it can't be opened, and restoring a file without places leaves yours alone. With large text the weather card no longer cuts off its last line. Damaged files are kept and mentioned, and the app lock stays on. **New:** short vibrations in the same places as on Android, following the phone's feedback setting. Seen on a phone with made-up places and weather: the update with a PIN, damaged files, a keyring that doesn't answer, backup and restore, and 'Forgot PIN?'. The vibrations themselves were not felt by anyone yet.
 
 ## v1.0.13 (2026-12-24)
 
@@ -102,7 +102,7 @@ The columns of the hour and day lists line up in every language, the moon can be
 
 ## v1.0.6 (2026-12-22)
 
-With NtfyCtrl installed and switched on, SkyCtrl no longer stays running for its weather checks: NtfyCtrl wakes it when a check is due, also right after the phone slept. Tapping the tab you are on scrolls back to the top; messages at the bottom wrap instead of being cut off.
+**Changed:** With NtfyCtrl installed and switched on, SkyCtrl no longer stays running for its weather checks: NtfyCtrl wakes it when a check is due, also right after the phone slept. Tapping the tab you are on scrolls back to the top; messages at the bottom wrap instead of being cut off.
 
 ## v1.0.5 (2026-12-18)
 
