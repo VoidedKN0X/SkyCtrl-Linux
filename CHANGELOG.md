@@ -4,6 +4,12 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-30)
+
+**Fixed: "Forgot PIN?" asks the keyring first.** When the phone's keyring stayed shut, what SkyCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.
+
+Checked on a PC with the phone's system and made-up data: "Forgot PIN?" with the phone's question refused, the keyring's question closed, not answered, and answered after 25 seconds, and with the PIN typed in the meantime; the pages on a screen of 360 points, in German and French, also with large text. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: a real finger on the screen.
+
 ## v1.0.23 (2026-12-30)
 
 **Better with large text:** the words in empty text fields are shown whole, and short messages no longer break a word.
