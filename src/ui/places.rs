@@ -167,7 +167,7 @@ fn place_card(win: &Window, place: &Place, selected: bool, index: usize, count: 
     if place.is_here() {
         title_row.append(&gtk::Image::builder().icon_name("sky-near-me-symbolic").css_classes(["accent-icon"]).build());
     }
-    title_row.append(&gtk::Label::builder().label(place.title()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["place-name"]).build());
+    title_row.append(&gtk::Label::builder().label(place.title()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["place-name"]).build());
     names.append(&title_row);
     let sub = match (&st.forecast, &st.error) {
         (Some(fc), _) => {

@@ -160,8 +160,16 @@ fn render(win: &Window, body: &gtk::Box) {
     if !fc.minutely.is_empty() {
         body.append(&nowcast(&fc, now, &zone));
     }
-    body.append(&next_hours(win, &fc, now, &zone));
-    body.append(&week(win, &fc, now, &zone));
+    // (An old saved forecast has none left: an empty card and "0-day forecast" said nothing.)
+    if !fc.hours_from(now).is_empty() {
+        body.append(&next_hours(win, &fc, now, &zone));
+    }
+    if !fc.days_from(now).is_empty() {
+        body.append(&week(win, &fc, now, &zone));
+    } else {
+        let w = win.clone();
+        body.append(&widgets::empty_with_button("x-office-calendar-symbolic", t("No daily forecast"), Some(t("Refresh to get a new forecast.")), t("Try again"), move || home::refresh_selected(&w, true)));
+    }
     body.append(&details(&fc, now));
     if let Some(air) = fc.air.as_ref().filter(|_| prefs::load().air_quality) {
         body.append(&air_card(win, air));
@@ -297,7 +305,9 @@ fn nowcast(fc: &Forecast, now: i64, zone: &Zone) -> gtk::Widget {
 }
 
 fn next_hours(win: &Window, fc: &Forecast, now: i64, zone: &Zone) -> gtk::Widget {
-    let strip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    // (Large text: the temperatures touched each other.)
+    let large = gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 150_000);
+    let strip = gtk::Box::new(gtk::Orientation::Horizontal, if large { 12 } else { 0 });
     for h in fc.hours_from(now).iter().take(25) {
         let col = gtk::Box::new(gtk::Orientation::Vertical, 4);
         col.set_size_request(54, -1);
@@ -343,12 +353,20 @@ pub fn day_row(cols: &Cols, win: &Window, d: &crate::model::Day, index: usize, a
     let row = gtk::Box::new(gtk::Orientation::Horizontal, if large { 3 } else { 6 });
     row.add_css_class("day-row");
     let name = time::day_name(zone, d.time, now);
-    let names = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    // Large text: the day above the rest. Beside it, "Thursday" was cut to "Thurs…" and the bar had no room.
+    let names = gtk::Box::new(if large { gtk::Orientation::Horizontal } else { gtk::Orientation::Vertical }, 0);
     names.set_size_request(78, -1);
-    names.append(&gtk::Label::builder().label(&name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["day-name"]).build());
+    names.append(&gtk::Label::builder().label(&name).xalign(0.0).hexpand(large).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["day-name"]).build());
     names.append(&gtk::Label::builder().label(time::date_short(zone, d.time + 12 * 3600)).xalign(0.0).css_classes(["day-date"]).build());
-    cols.add(0, &names);
-    row.append(&names);
+    let whole = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    if large {
+        whole.add_css_class("day-row");
+        row.remove_css_class("day-row");
+        whole.append(&names);
+    } else {
+        cols.add(0, &names);
+        row.append(&names);
+    }
     row.append(&sky::icon(d.cond, true, 30));
     let pp = gtk::Label::builder().label(d.precip_prob.filter(|p| *p >= 10.0).map(units::percent).unwrap_or_default()).css_classes(["hour-rain"]).width_chars(3).xalign(1.0).build();
     cols.add(1, &pp);
@@ -360,9 +378,10 @@ pub fn day_row(cols: &Cols, win: &Window, d: &crate::model::Day, index: usize, a
     let max = gtk::Label::builder().label(units::temp(d.max)).css_classes(["day-max"]).width_chars(3).xalign(0.0).build();
     cols.add(3, &max);
     row.append(&max);
-    row.update_property(&[gtk::accessible::Property::Label(&format!("{name}: {}, {} / {}", d.cond.name(), units::temp(d.max), units::temp(d.min)))]);
+    whole.append(&row);
+    whole.update_property(&[gtk::accessible::Property::Label(&format!("{name}: {}, {} / {}", d.cond.name(), units::temp(d.max), units::temp(d.min)))]);
     let w = win.clone();
-    widgets::row_button(&row, move || crate::ui::daily::open_day(&w, index)).upcast()
+    widgets::row_button(&whole, move || crate::ui::daily::open_day(&w, index)).upcast()
 }
 
 fn week(win: &Window, fc: &Forecast, now: i64, zone: &Zone) -> gtk::Widget {

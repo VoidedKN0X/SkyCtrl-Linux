@@ -28,6 +28,8 @@ tile.alpha_composite(glow.filter(ImageFilter.GaussianBlur(60)))
 sun = Image.new('RGBA', (S, S), (0, 0, 0, 0))
 sd = ImageDraw.Draw(sun)
 for i in range(8):
+    if i == 3:   # behind the cloud; only its tip would show, beside the cloud
+        continue
     a = i * math.pi / 4 - math.pi / 8
     x0, y0 = cx + math.cos(a) * r * 1.32, cy + math.sin(a) * r * 1.32
     x1, y1 = cx + math.cos(a) * r * 1.72, cy + math.sin(a) * r * 1.72
@@ -47,6 +49,11 @@ def cloud_mask(dx=0, dy=0):
     for (x, y, rr) in ((0.40, 0.64, 0.13), (0.56, 0.55, 0.18), (0.72, 0.65, 0.12)):
         md.ellipse([(x - rr) * S + dx, (y - rr) * S + dy, (x + rr) * S + dx, (y + rr) * S + dy], fill=255)
     md.rounded_rectangle([0.28 * S + dx, 0.62 * S + dy, 0.84 * S + dx, 0.77 * S + dy], radius=int(0.075 * S), fill=255)
+    # The outer puffs run on into the base's round corners without a kink.
+    for (x0, y0, r0), (x1, y1, r1) in (((0.40, 0.64, 0.13), (0.355, 0.695, 0.075)), ((0.72, 0.65, 0.12), (0.765, 0.695, 0.075))):
+        t, b = math.atan2(y1 - y0, x1 - x0), math.acos((r0 - r1) / math.hypot(x1 - x0, y1 - y0))
+        md.polygon([((x + rr * math.cos(t + q)) * S + dx, (y + rr * math.sin(t + q)) * S + dy)
+                    for (x, y, rr, q) in ((x0, y0, r0, b), (x1, y1, r1, b), (x1, y1, r1, -b), (x0, y0, r0, -b))], fill=255)
     return m
 shadow = Image.new('RGBA', (S, S), (0, 0, 0, 0))
 shadow.paste((0, 0, 0, 130), (0, 0), cloud_mask(14, 26))

@@ -29,8 +29,8 @@ pub fn open(win: &Window) {
                 row.append(&gtk::Label::builder().label(format!("{}", v.round())).css_classes(["hero-number"]).build());
                 let tt = gtk::Box::new(gtk::Orientation::Vertical, 0);
                 tt.set_valign(gtk::Align::Center);
-                tt.append(&gtk::Label::builder().label(word).xalign(0.0).css_classes(["title-3"]).build());
-                tt.append(&gtk::Label::builder().label(f("Measured for {time}", &[("time", &time::clock(&zone, air.time))])).xalign(0.0).css_classes(["tile-sub"]).build());
+                tt.append(&gtk::Label::builder().label(word).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-3"]).build());
+                tt.append(&gtk::Label::builder().label(f("Measured for {time}", &[("time", &time::clock(&zone, air.time))])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["tile-sub"]).build());
                 row.append(&tt);
                 b.append(&row);
                 b.append(&charts::level_bar(v / 100.0, charts::aqi_colour(band)));
@@ -73,7 +73,7 @@ pub fn open(win: &Window) {
                 }
                 body.append(&g.root);
             } else {
-                body.append(&widgets::text(t("No pollen forecast for this place (CAMS covers Europe only)."), &["tile-sub", "group-footer"]));
+                body.append(&widgets::text(t("No pollen forecast for this place right now. CAMS makes one for Europe only."), &["tile-sub", "group-footer"]));
             }
             if !air.daily.is_empty() {
                 let g = widgets::Group::new(Some(t("Next days")));

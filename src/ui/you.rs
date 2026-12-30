@@ -86,7 +86,7 @@ pub fn open(win: &Window) {
     sub.set_margin_start(20);
     sub.set_margin_end(20);
     body.append(&sub);
-    for s in [f("SkyCtrl {a0} · VKNXWorks", &[("a0", &env!("CARGO_PKG_VERSION"))]).to_uppercase(), "GOOGLE-FREE · TELEMETRY-FREE · AARCH64".to_string()] {
+    for s in [f("SkyCtrl {a0} · VKNXWorks", &[("a0", &env!("CARGO_PKG_VERSION"))]).to_uppercase(), t("Google-free · Telemetry-free · arm64").to_uppercase()] {
         body.append(&gtk::Label::builder().label(s).wrap(true).justify(gtk::Justification::Center).css_classes(["ctrl-label"]).margin_top(10).margin_start(20).margin_end(20).build());
     }
     let (page, _) = widgets::page(t("You"), &widgets::scroll(&body));
