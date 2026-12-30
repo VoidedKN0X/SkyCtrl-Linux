@@ -4,6 +4,16 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-30)
+
+typed while the phone's keyring still asks for its password, it waits for the answer and says so, instead of failing after a few seconds. The password can be typed at leisure; SkyCtrl then opens by itself.
+
+**Places added while the keyring doesn't answer** are only kept in memory until it does. SkyCtrl now says so.
+
+**Very large text:** the name of a place keeps its long words whole, the name of the page in the tab bar fits, and texts that were cut can be read to their end: when the weather was updated and by whom, the weather under a place, titles of charts, and the lines under the settings.
+
+Tested on a PC with the phone's system, with the app's own made-up weather: every page, light and dark, in normal and in very large text, in English, German and French, upright and on its side; the keyring shut, refused, and opened after 25 seconds, with and without a PIN, with all places there again; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6: the update from 1.0.21 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: the phone's own password prompt and fingerprint reader.
+
 ## v1.0.21 (2026-12-30)
 
 With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. At a large text size a long word in the tiles of the first page gets smaller letters instead of being broken in two ("Niedrig" in German). Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.20 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, the tiles at twice the text size in German, Dutch and French, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
