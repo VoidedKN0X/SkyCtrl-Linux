@@ -4,6 +4,14 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.25 (2026-12-31)
+
+**Fixed: Settings after a restore.** After restoring a backup, the page went on showing the old choices until it was opened again; now it shows the restored ones at once.
+
+**Fixed: a rare crash.** SkyCtrl could, rarely, close by itself while a window to save a file closed.
+
+Checked on a PC with the phone's system and made-up weather: a backup saved, cancelled and replaced, and restored, with the page the same as after a restart; every page in German and French on a screen of 360 points; the pages at rest. On a Fairphone 6: updated from the last version with a PIN, a wrong and the right PIN, five starts. Not tried: a file window on the phone itself.
+
 ## v1.0.24 (2026-12-30)
 
 **Fixed: "Forgot PIN?" asks the keyring first.** When the phone's keyring stayed shut, what SkyCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.

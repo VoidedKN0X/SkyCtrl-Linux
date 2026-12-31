@@ -89,6 +89,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-31">
+      <description>
+        <p>After restoring a backup, the page went on showing the old choices until it was opened again; now it shows the restored ones at once.</p>
+        <p>SkyCtrl could, rarely, close by itself while a window to save a file closed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/SkyCtrl-Linux/releases/tag/v1.0.25</url>
+    </release>
     <release version="1.0.24" date="2026-12-30">
       <description>
         <p>When the phone's keyring stayed shut, what SkyCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
