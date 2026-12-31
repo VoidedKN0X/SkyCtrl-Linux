@@ -4,6 +4,14 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-31)
+
+**Two weather signs are clearer.** The sign for a thunderstorm now has a raindrop on each side of the lightning; before, the only one lay across it. In the light look, hail is drawn in the blue that snow has; it was almost white and hardly to be seen.
+
+**Settings saved for the first time are always kept.** Rarely, a file that was read at the very moment it was first saved counted as unreadable until the next start. That was found in a test, never seen in the app.
+
+Seen on a PC with the phone's system: all signs in the light and the dark look; starting with the app lock's file cut short, damaged and missing: SkyCtrl stayed locked. Every page in German and French on a screen of 360 points; once the moving sky has come to rest, no processor time that could be measured in 30 seconds; 400 starts, half of them on one processor core and half of them with the app lock on. On a Fairphone 6: the update from 1.0.25 with a PIN, a wrong and the right PIN, and five locked starts. Not seen on the phone itself: the two signs.
+
 ## v1.0.25 (2026-12-31)
 
 **Fixed: Settings after a restore.** After restoring a backup, the page went on showing the old choices until it was opened again; now it shows the restored ones at once.
