@@ -158,7 +158,7 @@ fn fill(win: &Window, body: &gtk::Box) {
     }
     body.append(&g.root);
 
-    body.append(&backup_group(win).root);
+    body.append(&backup_group(win, body).root);
 
     let g = Group::new(Some(t("Storage"))).with_footer(t("The last forecast of each place is kept so it shows without a connection."));
     let w = win.clone();
@@ -263,7 +263,7 @@ fn can(win: &Window, title: &str) -> bool {
 
 /// Backup and restore of places and settings: a JSON file you pick. Never the PIN or where you are;
 /// a restore shows what it will replace and asks first.
-fn backup_group(win: &Window) -> Group {
+fn backup_group(win: &Window, body: &gtk::Box) -> Group {
     let g = Group::new(Some(t("Backup and restore"))).with_footer(t("A file with your places and settings. Never your PIN or app lock, and never where you are."));
     let w = win.clone();
     g.add(&widgets::button_row(t("Back up to a file"), Some(t("Places and settings")), Some("document-save-symbolic"), move || {
@@ -288,14 +288,14 @@ fn backup_group(win: &Window) -> Group {
             w2.toast(if ok { t("Saved") } else { t("Couldn't write the file") });
         });
     }));
-    let w = win.clone();
+    let (w, b) = (win.clone(), body.downgrade());
     g.add(&widgets::button_row(t("Restore from a file"), Some(t("Replaces your places and settings, after you confirm")), Some("document-open-symbolic"), move || {
         if !can(&w, t("Nothing was restored")) {
             return;
         }
         let fd = gtk::FileDialog::builder().build();
         crate::ui::lock::expect_return();
-        let w2 = w.clone();
+        let (w2, b) = (w.clone(), b.clone());
         fd.open(Some(w.widget()), gtk::gio::Cancellable::NONE, move |r| {
             let Ok(file) = r else { return };
             let Some(path) = file.path() else { return };
@@ -310,14 +310,14 @@ fn backup_group(win: &Window) -> Group {
             match parsed {
                 Err(backup::ImportError::TooNew) => w2.toast(t("This file was made by a newer SkyCtrl. Update the app first.")),
                 Err(_) => w2.toast(t("That isn't a SkyCtrl backup")),
-                Ok(e) => confirm_restore(&w2, e),
+                Ok(e) => confirm_restore(&w2, b.upgrade(), e),
             }
         });
     }));
     g
 }
 
-fn confirm_restore(win: &Window, e: backup::SettingsExport) {
+fn confirm_restore(win: &Window, shown: Option<gtk::Box>, e: backup::SettingsExport) {
     let here = places::get();
     let current = here.places.iter().filter(|p| !p.is_here()).count();
     let lost = backup::removed(&here, &e).iter().map(|p| p.title()).collect::<Vec<_>>().join(", ");
@@ -346,6 +346,10 @@ fn confirm_restore(win: &Window, e: backup::SettingsExport) {
         crate::theme::apply(&p.theme);
         crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
         crate::notify::apply();
+        // (The page showed the old choices until it was opened again.)
+        if let Some(b) = &shown {
+            refill(&w, b);
+        }
         if kept && saved {
             w.toast(t("Restored"));
         }
