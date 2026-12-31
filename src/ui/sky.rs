@@ -226,13 +226,15 @@ fn art_in(cr: &Context, cond: Cond, day: bool, x: f64, y: f64, s: f64, spin: f64
             cloud(cr, x + s * 0.52, y + s * 0.42, s * 0.72, dark_cloud, 1.0);
             bolt(cr, x, y + s * 0.62, s);
             if cond == Cond::Hail {
-                set(cr, hex(0xE0F2FE), 1.0);
+                set(cr, if on_light { flake } else { hex(0xE0F2FE) }, 1.0);
                 for (dx, dy) in [(0.26, 0.74), (0.74, 0.7), (0.66, 0.88)] {
                     cr.arc(x + s * dx, y + s * dy, s * 0.045, 0.0, 2.0 * PI);
                     let _ = cr.fill();
                 }
             } else {
-                drops(cr, x + s * 0.22, y + s * 0.7, s, 1, rain);
+                // One on each side of the bolt.
+                drops(cr, x - s * 0.02, y + s * 0.7, s, 1, rain);
+                drops(cr, x + s * 0.5, y + s * 0.74, s, 1, rain);
             }
         }
     }
