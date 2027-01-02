@@ -73,7 +73,7 @@ pub fn test_base() -> Option<&'static str> {
 pub fn client() -> &'static reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| {
-        let mut b = reqwest::Client::builder()
+        let mut b = reqwest::Client::builder().referer(false)
             .user_agent(USER_AGENT)
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(40))
