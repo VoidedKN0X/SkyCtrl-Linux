@@ -4,6 +4,12 @@ What changed in each release of SkyCtrl for Linux, newest first. Every release o
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.SkyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2027-01-02)
+
+**Improved:** With the phone on its side and the keyboard open, a long title takes one line instead of two, and the field you type in stays in sight in a few more cases.
+
+**Under the hood:** the libraries for the connection to the keyring are up to date. When a weather service sends SkyCtrl on to another address, that address is no longer told where it came from.
+
 ## v1.0.26 (2026-12-31)
 
 **Two weather signs are clearer.** The sign for a thunderstorm now has a raindrop on each side of the lightning; before, the only one lay across it. In the light look, hail is drawn in the blue that snow has; it was almost white and hardly to be seen.
